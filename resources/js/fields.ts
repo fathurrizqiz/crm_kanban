@@ -101,7 +101,11 @@ export function hDay(tanggal?: string): number | null {
 
 export function timeAgo(isoStr?: string): string {
   if (!isoStr) return ''
-  const mins = Math.floor((Date.now() - new Date(isoStr).getTime()) / 60000)
+  const timestamp = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoStr)
+    ? isoStr
+    : isoStr.replace(' ', 'T') + 'Z'
+  const mins = Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000)
+  if (!Number.isFinite(mins)) return ''
   if (mins < 1) return 'baru saja'
   if (mins < 60) return mins + ' mnt lalu'
   const hrs = Math.floor(mins / 60)
