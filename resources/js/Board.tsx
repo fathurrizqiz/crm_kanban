@@ -1,32 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { DndContext, DragMoveEvent, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, DragMoveEvent, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { api } from './api'
 import CardModal from './CardModal'
 import { DOT, INP, briefChips, MONTHS, fmtDate, followDays, hDay, parseBooking, statusOf, timeAgo, titleOf } from './fields'
 import { LabelStrip } from './CardLabel'
 
 const qsa = (sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel))
-
-const pointerActivatorsFor = (selector: string, exclude?: string) => PointerSensor.activators.map(activator => ({
-  eventName: activator.eventName,
-  handler: (event: any, options: any) => {
-    if (!(event.target instanceof Element) || !event.target.closest(selector)) return false
-    if (exclude && event.target.closest(exclude)) return false
-    return activator.handler(event, options)
-  },
-}))
-
-class CardPointerSensor extends PointerSensor {
-  static activators = pointerActivatorsFor('[data-card]', '[data-card-data]')
-}
-
-class CardDataPointerSensor extends PointerSensor {
-  static activators = pointerActivatorsFor('[data-card-data]')
-}
-
-class ListPointerSensor extends PointerSensor {
-  static activators = pointerActivatorsFor('[data-list-drag-handle]')
-}
 
 function CardFace({ card, skip }: any) {
   const d = card.data || {}
@@ -73,7 +52,7 @@ function ListSlot({ on, w, h, anim }: any) {
   )
 }
 
-function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen }: any) {
+function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen, suppressClick }: any) {
   const drag = useDraggable({ id: 'drag-' + card.id, disabled: locked })
   const data = card.data || {}
   const hasData = Object.values(data).some(value => Array.isArray(value) ? value.length > 0 : String(value || '').trim() !== '')
@@ -86,7 +65,9 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen }: any) {
       <div
         ref={drop.setNodeRef}
         data-card={card.id}
-        onClick={() => onOpen(card)}
+        onClick={() => {
+          if (!suppressClick.current) onOpen(card)
+        }}
         className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line')}
       >
         {hasData && (
@@ -98,11 +79,12 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen }: any) {
             type="button"
             disabled={locked}
             onClick={e => e.stopPropagation()}
-            title="Tahan 2 detik lalu seret pegangan ini ke kartu tujuan. Kartu sumber akan masuk Arsip."
+            title="Seret pegangan ini ke kartu tujuan. Kartu sumber akan masuk Arsip."
+            style={{ touchAction: 'none' }}
             className={'mb-2 flex w-full items-center gap-2 rounded-md border border-brass/40 bg-brass/10 px-2.5 py-1.5 text-xs font-medium text-brass hover:bg-brass/20 ' + (locked ? 'cursor-not-allowed opacity-50' : 'cursor-grab') + (dataDrag.isDragging ? ' opacity-30' : '')}
           >
             <span aria-hidden="true" className="text-sm leading-none">⋮⋮</span>
-            <span className="flex-1 text-left">Seret detail booking ke kartu lain</span>
+            <span className="flex-1 text-left">Tekan Kartu jika ingin memindahkan</span>
             <span aria-hidden="true">→</span>
           </button>
         )}
@@ -111,7 +93,7 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen }: any) {
             {receivingData ? 'Lepas detail di sini' : 'Tujuan detail booking'}
           </div>
         )}
-        <div ref={drag.setNodeRef} {...drag.listeners} {...drag.attributes}>
+        <div ref={drag.setNodeRef} {...drag.listeners} {...drag.attributes} style={{ touchAction: 'none' }}>
           <LabelStrip labels={card.labels || []} />
           <CardFace card={card} skip={skip} />
         </div>
@@ -120,7 +102,7 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen }: any) {
   )
 }
 
-function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, onMove }: any) {
+function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, onMove, suppressClick }: any) {
   const dh = useDraggable({ id: 'lh-' + list.id })
   const [mode, setMode] = useState('')
   const [text, setText] = useState('')
@@ -175,14 +157,14 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
       rows.push(<Slot key={'s' + c.id} on={!!dc && dc.listId === list.id && dc.index === k} h={dc && dc.h} anim={dc && dc.anim} />)
       k++
     }
-    rows.push(<CardItem key={c.id} card={c} src={isSrc} locked={filtering} skip={skip} drag={drag} onOpen={onOpen} />)
+    rows.push(<CardItem key={c.id} card={c} src={isSrc} locked={filtering} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} />)
   })
   rows.push(<Slot key="end" on={!!dc && dc.listId === list.id && dc.index === k} h={dc && dc.h} anim={dc && dc.anim} />)
 
   return (
     <div className="shrink-0" style={src ? { width: 0, overflow: 'hidden' } : { marginRight: 12 }}>
       <div data-list={list.id} className={'w-72 rounded-xl border bg-panel ' + (dc && dc.listId === list.id ? 'border-brass/70' : 'border-line')}>
-        <div ref={dh.setNodeRef} {...dh.listeners} {...dh.attributes} data-list-drag-handle className="flex cursor-grab items-center gap-1 px-3 py-2.5">
+        <div ref={dh.setNodeRef} {...dh.listeners} {...dh.attributes} data-list-drag-handle style={{ touchAction: 'none' }} className="flex cursor-grab items-center gap-1 px-3 py-2.5">
           {editing ? (
             <input
               autoFocus
@@ -237,10 +219,9 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   const [drag, setDrag] = useState<any>(null)
   const [f, setF] = useState({ q: '', date: '', month: '', status: '' })
   const dr = useRef<any>(null)
+  const suppressClick = useRef(false)
   const sensors = useSensors(
-    useSensor(CardDataPointerSensor, { activationConstraint: { delay: 2000, tolerance: 8 } }),
-    useSensor(CardPointerSensor, { activationConstraint: { delay: 2000, tolerance: 8 } }),
-    useSensor(ListPointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   )
   const load = () => api('/boards/' + id).then(b => { if (!dr.current) setBoard(b) })
   useEffect(() => { load() }, [id, tick])
@@ -280,6 +261,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   }
 
   const onDragStart = (e: any) => {
+    suppressClick.current = true
     const s = String(e.active.id)
     const isList = s.startsWith('lh-')
     const isData = s.startsWith('data-')
@@ -329,6 +311,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   }
 
   const onDragEnd = async (e: any) => {
+    setTimeout(() => { suppressClick.current = false }, 100)
     const d = dr.current
     if (!d || !board) return upd(null)
     if (d.type === 'data') {
@@ -371,7 +354,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       rows.push(<ListSlot key={'ls' + l.id} on={!!dl && dl.index === k} w={dl && dl.w} h={dl && dl.h} anim={dl && dl.anim} />)
       k++
     }
-    rows.push(<ListCol key={l.id} list={l} cards={l.cards.filter((c: any) => show(c, !!board.no_follow || !!l.is_done))} drag={drag} filtering={filtering} skip={!!board.no_follow || !!l.is_done} i={i} n={board.lists.length} onChange={load} onOpen={setOpen} onMove={moveList} />)
+    rows.push(<ListCol key={l.id} list={l} cards={l.cards.filter((c: any) => show(c, !!board.no_follow || !!l.is_done))} drag={drag} filtering={filtering} skip={!!board.no_follow || !!l.is_done} i={i} n={board.lists.length} onChange={load} onOpen={setOpen} onMove={moveList} suppressClick={suppressClick} />)
   })
   rows.push(<ListSlot key="lend" on={!!dl && dl.index === k} w={dl && dl.w} h={dl && dl.h} anim={dl && dl.anim} />)
   const ghostCard = drag && drag.type === 'card' ? board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === drag.id) : null
@@ -406,7 +389,10 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
         const tot = board.lists.reduce((n: number, l: any) => n + l.cards.length, 0)
         return <div className="border-b border-line/50 px-5 py-1 text-xs text-mute">Menampilkan <span className="font-semibold text-white">{vis}</span> dari {tot} kartu</div>
       })()}
-      <DndContext sensors={sensors} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => upd(null)}>
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => {
+        upd(null)
+        setTimeout(() => { suppressClick.current = false }, 100)
+      }}>
         <div className="flex flex-1 items-start overflow-auto p-4">
           {rows}
           <div className="w-72 shrink-0 rounded-xl border border-dashed border-line p-2">
