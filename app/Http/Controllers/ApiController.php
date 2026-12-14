@@ -14,10 +14,15 @@ use Throwable;
 class ApiController extends Controller
 {
     private const ARCHIVE_DAYS = 30;
+
     private const MIN_PASS = 10;
+
     private const ROLES = ['admin', 'superadmin'];
+
     private const COLORS = ['biru', 'pink', 'merah', 'oranye', 'hijau'];
+
     private const BRIEF = ['custom_frame', 'upgrade_banner', 'addon_banner', 'addon_qr', 'collab', 'free', 'luar_negeri', 'belum_lunas'];
+
     private const FIELDS = [
         'pria' => 100, 'wanita' => 100, 'urutan' => 200, 'tanggal' => 20, 'paket' => 50,
         'cetak' => 10, 'tema' => 100, 'frame' => 200, 'qr' => 100, 'warna' => 30,
@@ -677,6 +682,60 @@ class ApiController extends Controller
         $this->logCard((int) $card->id, $request, 'memindahkan ke '.$target->title);
 
         return $this->ok();
+    }
+
+    public function transferCardData(Request $request, int $id)
+    {
+        $targetId = filter_var($request->input('target_id'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        if ($targetId === false) {
+            return $this->bad('kartu tujuan tidak valid', 422);
+        }
+        if ($targetId === $id) {
+            return $this->bad('kartu tujuan harus berbeda', 422);
+        }
+
+        return DB::transaction(function () use ($request, $id, $targetId) {
+            $cards = DB::table('cards as c')
+                ->join('lists as l', 'l.id', '=', 'c.list_id')
+                ->whereIn('c.id', [$id, $targetId])
+                ->whereNull('c.deleted_at')
+                ->whereNull('l.deleted_at')
+                ->select('c.id', 'c.title', 'c.data', 'l.board_id')
+                ->orderBy('c.id')
+                ->lockForUpdate()
+                ->get();
+            $source = $cards->firstWhere('id', $id);
+            $target = $cards->firstWhere('id', $targetId);
+
+            if (! $source || ! $target) {
+                return $this->bad('kartu tidak ada', 404);
+            }
+            if ((int) $source->board_id !== (int) $target->board_id) {
+                return $this->bad('kartu tujuan harus berada di board yang sama', 422);
+            }
+
+            $sourceData = $this->parseJson($source->data);
+            if ($sourceData === []) {
+                return $this->bad('kartu sumber tidak memiliki data booking', 422);
+            }
+
+            $targetData = $this->parseJson($target->data);
+            $mergedData = $this->cleanData(array_replace($targetData, $sourceData));
+            $now = now();
+
+            DB::table('cards')->where('id', $targetId)->update([
+                'data' => json_encode($mergedData, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'updated_at' => $now,
+            ]);
+            DB::table('cards')->where('id', $id)->update(['deleted_at' => $now]);
+            $this->logCard($targetId, $request, 'menerima data booking dari '.$source->title);
+            $this->logCard($id, $request, 'memindahkan data booking ke '.$target->title);
+            $request->attributes->set('audit_detail', 'memindahkan data booking dari '.$source->title.' ke '.$target->title);
+
+            return $this->ok();
+        });
     }
 
     public function createLabel(Request $request, int $id)

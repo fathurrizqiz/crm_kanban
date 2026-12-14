@@ -112,4 +112,151 @@ class CrmApiTest extends TestCase
             ->assertForbidden()
             ->assertJson(['error' => 'permintaan ditolak']);
     }
+
+    public function test_transfer_card_data_merges_source_fields_and_archives_the_source_card(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $sourceListId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Customer Masuk',
+            'position' => 0,
+        ]);
+        $targetListId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Process',
+            'position' => 1,
+        ]);
+        $sourceId = DB::table('cards')->insertGetId([
+            'list_id' => $sourceListId,
+            'title' => 'Sumber',
+            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+        $targetId = DB::table('cards')->insertGetId([
+            'list_id' => $targetListId,
+            'title' => 'Tujuan',
+            'data' => json_encode(['pria' => 'Budi', 'tema' => 'Pastel'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$sourceId.'/transfer-data', ['target_id' => $targetId])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertSame(
+            ['pria' => 'Ari', 'tanggal' => '2027-05-14', 'tema' => 'Pastel'],
+            json_decode(DB::table('cards')->where('id', $targetId)->value('data'), true)
+        );
+        $this->assertDatabaseMissing('cards', ['id' => $sourceId, 'deleted_at' => null]);
+        $this->assertDatabaseHas('card_activity', [
+            'card_id' => $targetId,
+            'act' => 'menerima data booking dari Sumber',
+        ]);
+    }
+
+    public function test_transfer_card_data_returns_422_for_another_board_without_changing_cards(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $sourceBoardId = DB::table('boards')->insertGetId(['title' => 'Board A', 'created_at' => now()]);
+        $targetBoardId = DB::table('boards')->insertGetId(['title' => 'Board B', 'created_at' => now()]);
+        $sourceListId = DB::table('lists')->insertGetId([
+            'board_id' => $sourceBoardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+        $targetListId = DB::table('lists')->insertGetId([
+            'board_id' => $targetBoardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+        $sourceId = DB::table('cards')->insertGetId([
+            'list_id' => $sourceListId,
+            'title' => 'Sumber',
+            'data' => json_encode(['pria' => 'Ari'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+        $targetId = DB::table('cards')->insertGetId([
+            'list_id' => $targetListId,
+            'title' => 'Tujuan',
+            'data' => json_encode(['tema' => 'Pastel'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$sourceId.'/transfer-data', ['target_id' => $targetId])
+            ->assertUnprocessable()
+            ->assertJson(['error' => 'kartu tujuan harus berada di board yang sama']);
+
+        $this->assertSame(
+            ['pria' => 'Ari'],
+            json_decode(DB::table('cards')->where('id', $sourceId)->value('data'), true)
+        );
+        $this->assertSame(
+            ['tema' => 'Pastel'],
+            json_decode(DB::table('cards')->where('id', $targetId)->value('data'), true)
+        );
+        $this->assertDatabaseHas('cards', ['id' => $sourceId, 'deleted_at' => null]);
+        $this->assertDatabaseMissing('card_activity', ['card_id' => $targetId]);
+    }
+
+    public function test_transfer_card_data_returns_422_when_source_has_no_booking_data(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Customer Masuk',
+            'position' => 0,
+        ]);
+        $sourceId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Sumber',
+            'data' => '{}',
+            'position' => 0,
+        ]);
+        $targetId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Tujuan',
+            'data' => '{}',
+            'position' => 1,
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$sourceId.'/transfer-data', ['target_id' => $targetId])
+            ->assertUnprocessable()
+            ->assertJson(['error' => 'kartu sumber tidak memiliki data booking']);
+
+        $this->assertDatabaseHas('cards', ['id' => $sourceId, 'deleted_at' => null]);
+        $this->assertDatabaseMissing('card_activity', ['card_id' => $sourceId]);
+    }
+
+    public function test_transfer_card_data_requires_an_authenticated_session(): void
+    {
+        $this->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/1/transfer-data', ['target_id' => 2])
+            ->assertUnauthorized();
+    }
 }

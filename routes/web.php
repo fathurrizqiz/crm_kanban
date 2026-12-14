@@ -40,6 +40,7 @@ Route::prefix('api')->middleware(ApiRequestSecurity::class)->group(function () {
         Route::patch('/cards/{id}', [ApiController::class, 'updateCard']);
         Route::delete('/cards/{id}', [ApiController::class, 'archiveCard']);
         Route::patch('/cards/{id}/move', [ApiController::class, 'moveCard']);
+        Route::patch('/cards/{id}/transfer-data', [ApiController::class, 'transferCardData']);
         Route::post('/cards/{id}/labels', [ApiController::class, 'createLabel']);
         Route::patch('/labels/{id}', [ApiController::class, 'updateLabel']);
         Route::delete('/labels/{id}', [ApiController::class, 'deleteLabel']);
