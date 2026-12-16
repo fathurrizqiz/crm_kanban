@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DndContext, DragEndEvent, DragMoveEvent, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { api } from './api'
 import CardModal from './CardModal'
@@ -6,6 +6,15 @@ import { DOT, INP, briefChips, MONTHS, fmtDate, followDays, hDay, parseBooking, 
 import { LabelStrip } from './CardLabel'
 
 const qsa = (sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel))
+type CardPosition = { left: number; top: number }
+const captureCardPositions = () => {
+  const positions = new Map<number, CardPosition>()
+  qsa('[data-card]').forEach(card => {
+    const { left, top } = card.getBoundingClientRect()
+    positions.set(Number(card.dataset.card), { left, top })
+  })
+  return positions
+}
 const dropTargetListId = (event: DragMoveEvent | DragEndEvent): number | null => {
   const overId = event.over ? String(event.over.id) : ''
   if (overId.startsWith('drop-list-')) return Number(overId.slice(10))
@@ -258,16 +267,42 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   const [f, setF] = useState({ q: '', date: '', month: '', status: '' })
   const dr = useRef<any>(null)
   const suppressClick = useRef(false)
+  const cardPositionsBeforeMove = useRef<Map<number, CardPosition> | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   )
-  const load = useCallback(() => api('/boards/' + id).then(b => { if (!dr.current) setBoard(b) }), [id])
+  const load = useCallback((previousCardPositions?: Map<number, CardPosition>) => api('/boards/' + id).then(b => {
+    if (!dr.current) {
+      cardPositionsBeforeMove.current = previousCardPositions || null
+      setBoard(b)
+    }
+  }), [id])
   useEffect(() => { load() }, [load, tick])
   useEffect(() => {
     if (autoRefreshSeconds === 0) return
     const interval = window.setInterval(load, autoRefreshSeconds * 1000)
     return () => window.clearInterval(interval)
   }, [autoRefreshSeconds, load])
+  useLayoutEffect(() => {
+    const previousPositions = cardPositionsBeforeMove.current
+    if (!previousPositions) return
+    cardPositionsBeforeMove.current = null
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    qsa('[data-card]').forEach(card => {
+      const previousPosition = previousPositions.get(Number(card.dataset.card))
+      if (!previousPosition) return
+      const { left, top } = card.getBoundingClientRect()
+      const deltaX = previousPosition.left - left
+      const deltaY = previousPosition.top - top
+      if (deltaX === 0 && deltaY === 0) return
+
+      card.animate(
+        [{ transform: `translate(${deltaX}px, ${deltaY}px)` }, { transform: 'translate(0, 0)' }],
+        { duration: 240, easing: 'ease-out' },
+      )
+    })
+  }, [board])
 
   const upd = (p: any) => {
     dr.current = p && { ...dr.current, ...p }
@@ -354,6 +389,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     setTimeout(() => { suppressClick.current = false }, 100)
     const d = dr.current
     if (!d || !board) return upd(null)
+    const previousCardPositions = d.type === 'card' ? captureCardPositions() : undefined
     if (d.type === 'data') {
       upd(null)
       const targetId = dropTargetCardId(e)
@@ -383,7 +419,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       if (sourceList.id === targetList.id && sourceIndex === targetIndex) return
 
       await api('/cards/' + d.id + '/move', 'PATCH', { list_id: targetList.id, position: targetIndex })
-      return load()
+      return load(previousCardPositions)
     }
     if (d.type === 'list') {
       if (d.index === d.fromIndex) return upd(null)
