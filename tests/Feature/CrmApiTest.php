@@ -153,7 +153,55 @@ class CrmApiTest extends TestCase
             ->assertJson(['error' => 'permintaan ditolak']);
     }
 
-    public function test_transfer_card_data_fills_missing_target_fields_without_replacing_existing_values_and_keeps_source_card(): void
+    public function test_move_card_moves_card_to_another_list_and_keeps_its_data(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $sourceListId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+        $targetListId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Desain',
+            'position' => 1,
+        ]);
+        $cardId = DB::table('cards')->insertGetId([
+            'list_id' => $sourceListId,
+            'title' => 'new',
+            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$cardId.'/move', [
+                'list_id' => $targetListId,
+                'position' => 0,
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('cards', [
+            'id' => $cardId,
+            'list_id' => $targetListId,
+            'position' => 0,
+            'title' => 'new',
+        ]);
+        $this->assertSame(
+            ['pria' => 'Ari', 'tanggal' => '2027-05-14'],
+            json_decode(DB::table('cards')->where('id', $cardId)->value('data'), true)
+        );
+    }
+
+    public function test_transfer_card_data_merges_source_fields_and_archives_the_source_card(): void
     {
         $userId = DB::table('users')->insertGetId([
             'email' => 'admin@example.com',
@@ -176,13 +224,13 @@ class CrmApiTest extends TestCase
         $sourceId = DB::table('cards')->insertGetId([
             'list_id' => $sourceListId,
             'title' => 'Sumber',
-            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14', 'brief' => ['collab', 'luar_negeri']], JSON_THROW_ON_ERROR),
+            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14'], JSON_THROW_ON_ERROR),
             'position' => 0,
         ]);
         $targetId = DB::table('cards')->insertGetId([
             'list_id' => $targetListId,
             'title' => 'Tujuan',
-            'data' => json_encode(['pria' => 'Budi', 'tema' => 'Pastel', 'brief' => ['collab']], JSON_THROW_ON_ERROR),
+            'data' => json_encode(['pria' => 'Budi', 'tema' => 'Pastel'], JSON_THROW_ON_ERROR),
             'position' => 0,
         ]);
 
@@ -193,11 +241,10 @@ class CrmApiTest extends TestCase
             ->assertJson(['ok' => true]);
 
         $this->assertSame(
-            ['pria' => 'Budi', 'tanggal' => '2027-05-14', 'tema' => 'Pastel', 'brief' => ['collab', 'luar_negeri']],
+            ['pria' => 'Ari', 'tanggal' => '2027-05-14', 'tema' => 'Pastel'],
             json_decode(DB::table('cards')->where('id', $targetId)->value('data'), true)
         );
-        $this->assertSame([], json_decode(DB::table('cards')->where('id', $sourceId)->value('data'), true));
-        $this->assertDatabaseHas('cards', ['id' => $sourceId, 'deleted_at' => null]);
+        $this->assertDatabaseMissing('cards', ['id' => $sourceId, 'deleted_at' => null]);
         $this->assertDatabaseHas('card_activity', [
             'card_id' => $targetId,
             'act' => 'menerima data booking dari Sumber',

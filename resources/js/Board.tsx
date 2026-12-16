@@ -6,10 +6,20 @@ import { DOT, INP, briefChips, MONTHS, fmtDate, followDays, hDay, parseBooking, 
 import { LabelStrip } from './CardLabel'
 
 const qsa = (sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel))
+const dropTargetListId = (event: DragMoveEvent | DragEndEvent): number | null => {
+  const overId = event.over ? String(event.over.id) : ''
+  if (overId.startsWith('drop-list-')) return Number(overId.slice(10))
+  const pointer = event.activatorEvent as PointerEvent
+  const target = document.elementFromPoint(
+    (pointer.clientX ?? 0) + event.delta.x,
+    (pointer.clientY ?? 0) + event.delta.y,
+  )
+  const list = target?.closest<HTMLElement>('[data-list]')
+  return list ? Number(list.dataset.list) : null
+}
 const dropTargetCardId = (event: DragMoveEvent | DragEndEvent): number | null => {
   const overId = event.over ? String(event.over.id) : ''
   if (overId.startsWith('drop-card-')) return Number(overId.slice(10))
-  if (overId.startsWith('card-drop-')) return Number(overId.slice(10))
   const pointer = event.activatorEvent as PointerEvent
   const target = document.elementFromPoint(
     (pointer.clientX ?? 0) + event.delta.x,
@@ -66,17 +76,13 @@ function ListSlot({ on, w, h, anim }: any) {
 }
 
 function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filtering }: any) {
-  const data = card.data || {}
-  const hasData = Object.values(data).some(value => Array.isArray(value) ? value.length > 0 : String(value || '').trim() !== '')
-  const dataDrag = useDraggable({ id: 'data-' + card.id, disabled: !hasData })
   const cardDrag = useDraggable({ id: 'card-' + card.id, disabled: filtering })
-  const drop = useDroppable({ id: 'drop-card-' + card.id, disabled: boardDrag?.type === 'data' && boardDrag.id === card.id })
-  const cardDrop = useDroppable({ id: 'card-drop-' + card.id, disabled: boardDrag?.type !== 'card' })
+  const drop = useDroppable({ id: 'drop-card-' + card.id })
   const receivingData = boardDrag && boardDrag.type === 'data' && boardDrag.targetId === card.id
   const acceptingData = boardDrag && boardDrag.type === 'data' && boardDrag.id !== card.id
   const receivingCard = boardDrag && boardDrag.type === 'card' && boardDrag.targetId === card.id && boardDrag.id !== card.id
   return (
-    <div className="mb-2" ref={cardDrop.setNodeRef} data-card-position={card.id}>
+    <div className="mb-2">
       <div
         ref={drop.setNodeRef}
         data-card={card.id}
@@ -85,30 +91,17 @@ function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filterin
         }}
         className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData || receivingCard ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line') + (cardDrag.isDragging ? ' opacity-30' : '')}
       >
-        {!filtering && (
-          <div
-            ref={cardDrag.setNodeRef}
-            {...cardDrag.listeners}
-            {...cardDrag.attributes}
-            onClick={e => e.stopPropagation()}
-            style={{ touchAction: 'none' }}
-            className="mb-1 cursor-grab text-[10px] font-medium text-mute active:cursor-grabbing"
-            title="Geser kartu"
-          >
-            Geser kartu
-          </div>
-        )}
         {acceptingData && (
           <div className={'mb-2 rounded border border-dashed px-2 py-1 text-center text-[10px] font-medium ' + (receivingData ? 'border-brass text-brass' : 'border-line text-mute')}>
             {receivingData ? 'Lepas detail di sini' : 'Tujuan detail booking'}
           </div>
         )}
         <div
-          ref={dataDrag.setNodeRef}
-          {...dataDrag.listeners}
-          {...dataDrag.attributes}
-          style={hasData ? { touchAction: 'none' } : undefined}
-          className={(hasData ? 'cursor-grab active:cursor-grabbing' : '') + (dataDrag.isDragging ? ' opacity-30' : '')}
+          ref={cardDrag.setNodeRef}
+          {...cardDrag.listeners}
+          {...cardDrag.attributes}
+          style={{ touchAction: 'none' }}
+          className="cursor-grab active:cursor-grabbing"
         >
           <LabelStrip labels={card.labels || []} />
           <CardFace card={card} skip={skip} />
@@ -120,6 +113,7 @@ function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filterin
 
 function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, onMove, suppressClick }: any) {
   const dh = useDraggable({ id: 'lh-' + list.id })
+  const listDrop = useDroppable({ id: 'drop-list-' + list.id })
   const [dateSort, setDateSort] = useState('manual')
   const [mode, setMode] = useState('')
   const [text, setText] = useState('')
@@ -180,7 +174,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
 
   return (
     <div className="shrink-0" style={src ? { width: 0, overflow: 'hidden' } : { marginRight: 12 }}>
-      <div data-list={list.id} className="w-72 rounded-xl border border-line bg-panel">
+      <div ref={listDrop.setNodeRef} data-list={list.id} className="w-72 rounded-xl border border-line bg-panel">
         <div
           ref={dh.setNodeRef}
           {...dh.listeners}
@@ -344,6 +338,10 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       const targetId = dropTargetCardId(e)
       const validTargetId = targetId === d.id ? null : targetId
       if (validTargetId !== d.targetId) upd({ targetId: validTargetId })
+      if (!validTargetId) {
+        const targetListId = dropTargetListId(e)
+        if (targetListId !== d.targetId) upd({ targetId: targetListId })
+      }
       return
     }
     if (d.type === 'list') {
@@ -368,20 +366,25 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     if (d.type === 'card') {
       upd(null)
       const targetId = dropTargetCardId(e)
-      if (!targetId || targetId === d.id) return
-
       const sourceList = board.lists.find((l: any) => l.cards.some((c: any) => c.id === d.id))
-      const targetList = board.lists.find((l: any) => l.cards.some((c: any) => c.id === targetId))
-      if (!sourceList || !targetList) return
+      if (!sourceList) return
 
-      const targetIndex = targetList.cards.findIndex((c: any) => c.id === targetId)
+      let targetList: any
+      let targetIndex = 0
+      if (targetId && targetId !== d.id) {
+        targetList = board.lists.find((l: any) => l.cards.some((c: any) => c.id === targetId))
+        targetIndex = targetList ? targetList.cards.findIndex((c: any) => c.id === targetId) : 0
+      } else {
+        const targetListId = dropTargetListId(e)
+        targetList = board.lists.find((l: any) => l.id === targetListId)
+        targetIndex = targetList ? targetList.cards.length : 0
+      }
+      if (!targetList) return
+
       const sourceIndex = sourceList.cards.findIndex((c: any) => c.id === d.id)
-      if ((sourceList.id === targetList.id) && sourceIndex === targetIndex) return
+      if (sourceList.id === targetList.id && sourceIndex === targetIndex) return
 
-      await api('/cards/' + d.id + '/move', 'PATCH', {
-        list_id: targetList.id,
-        position: targetIndex,
-      })
+      await api('/cards/' + d.id + '/move', 'PATCH', { list_id: targetList.id, position: targetIndex })
       return load()
     }
     if (d.type === 'list') {
