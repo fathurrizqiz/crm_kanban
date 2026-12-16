@@ -16,6 +16,46 @@ class CrmApiTest extends TestCase
         $this->getJson('/api/boards')->assertUnauthorized();
     }
 
+    public function test_card_accepts_cetak_domisili_brief_option(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+
+        $cardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Ari & Nia',
+            'data' => json_encode(['pria' => 'Ari', 'wanita' => 'Nia'], JSON_THROW_ON_ERROR),
+            'position' => 0,
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$cardId, [
+                'data' => [
+                    'pria' => 'Ari',
+                    'wanita' => 'Nia',
+                    'brief' => ['cetak_domisili'],
+                ],
+            ])
+            ->assertOk();
+
+        $this->assertSame(
+            ['pria' => 'Ari', 'wanita' => 'Nia', 'brief' => ['cetak_domisili']],
+            json_decode(DB::table('cards')->where('id', $cardId)->value('data'), true)
+        );
+    }
+
     public function test_superadmin_can_log_in_and_create_a_board_with_default_lists(): void
     {
         DB::table('users')->insert([
