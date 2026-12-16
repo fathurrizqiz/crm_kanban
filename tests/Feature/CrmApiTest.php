@@ -153,7 +153,7 @@ class CrmApiTest extends TestCase
             ->assertJson(['error' => 'permintaan ditolak']);
     }
 
-    public function test_transfer_card_data_merges_source_fields_and_archives_the_source_card(): void
+    public function test_transfer_card_data_fills_missing_target_fields_without_replacing_existing_values_and_keeps_source_card(): void
     {
         $userId = DB::table('users')->insertGetId([
             'email' => 'admin@example.com',
@@ -176,13 +176,13 @@ class CrmApiTest extends TestCase
         $sourceId = DB::table('cards')->insertGetId([
             'list_id' => $sourceListId,
             'title' => 'Sumber',
-            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14'], JSON_THROW_ON_ERROR),
+            'data' => json_encode(['pria' => 'Ari', 'tanggal' => '2027-05-14', 'brief' => ['collab', 'luar_negeri']], JSON_THROW_ON_ERROR),
             'position' => 0,
         ]);
         $targetId = DB::table('cards')->insertGetId([
             'list_id' => $targetListId,
             'title' => 'Tujuan',
-            'data' => json_encode(['pria' => 'Budi', 'tema' => 'Pastel'], JSON_THROW_ON_ERROR),
+            'data' => json_encode(['pria' => 'Budi', 'tema' => 'Pastel', 'brief' => ['collab']], JSON_THROW_ON_ERROR),
             'position' => 0,
         ]);
 
@@ -193,10 +193,11 @@ class CrmApiTest extends TestCase
             ->assertJson(['ok' => true]);
 
         $this->assertSame(
-            ['pria' => 'Ari', 'tanggal' => '2027-05-14', 'tema' => 'Pastel'],
+            ['pria' => 'Budi', 'tanggal' => '2027-05-14', 'tema' => 'Pastel', 'brief' => ['collab', 'luar_negeri']],
             json_decode(DB::table('cards')->where('id', $targetId)->value('data'), true)
         );
-        $this->assertDatabaseMissing('cards', ['id' => $sourceId, 'deleted_at' => null]);
+        $this->assertSame([], json_decode(DB::table('cards')->where('id', $sourceId)->value('data'), true));
+        $this->assertDatabaseHas('cards', ['id' => $sourceId, 'deleted_at' => null]);
         $this->assertDatabaseHas('card_activity', [
             'card_id' => $targetId,
             'act' => 'menerima data booking dari Sumber',

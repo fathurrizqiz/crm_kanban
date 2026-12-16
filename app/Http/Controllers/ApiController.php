@@ -722,14 +722,30 @@ class ApiController extends Controller
             }
 
             $targetData = $this->parseJson($target->data);
-            $mergedData = $this->cleanData(array_replace($targetData, $sourceData));
+            $mergedData = $targetData;
+            foreach ($sourceData as $field => $value) {
+                if ($field === 'brief' && is_array($value)) {
+                    $targetBrief = is_array($mergedData['brief'] ?? null) ? $mergedData['brief'] : [];
+                    $mergedData['brief'] = array_values(array_unique(array_merge($targetBrief, $value)));
+
+                    continue;
+                }
+
+                if (! array_key_exists($field, $mergedData) || $mergedData[$field] === '' || $mergedData[$field] === null) {
+                    $mergedData[$field] = $value;
+                }
+            }
+            $mergedData = $this->cleanData($mergedData);
             $now = now();
 
             DB::table('cards')->where('id', $targetId)->update([
                 'data' => json_encode($mergedData, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'updated_at' => $now,
             ]);
-            DB::table('cards')->where('id', $id)->update(['deleted_at' => $now]);
+            DB::table('cards')->where('id', $id)->update([
+                'data' => json_encode([], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'updated_at' => $now,
+            ]);
             $this->logCard($targetId, $request, 'menerima data booking dari '.$source->title);
             $this->logCard($id, $request, 'memindahkan data booking ke '.$target->title);
             $request->attributes->set('audit_detail', 'memindahkan data booking dari '.$source->title.' ke '.$target->title);
