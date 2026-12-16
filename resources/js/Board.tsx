@@ -9,8 +9,12 @@ const qsa = (sel: string, root: ParentNode = document) => Array.from(root.queryS
 const dropTargetCardId = (event: DragMoveEvent | DragEndEvent): number | null => {
   const overId = event.over ? String(event.over.id) : ''
   if (overId.startsWith('drop-card-')) return Number(overId.slice(10))
+  if (overId.startsWith('card-drop-')) return Number(overId.slice(10))
   const pointer = event.activatorEvent as PointerEvent
-  const target = document.elementFromPoint(pointer.clientX + event.delta.x, pointer.clientY + event.delta.y)
+  const target = document.elementFromPoint(
+    (pointer.clientX ?? 0) + event.delta.x,
+    (pointer.clientY ?? 0) + event.delta.y,
+  )
   const card = target?.closest<HTMLElement>('[data-card]')
   return card ? Number(card.dataset.card) : null
 }
@@ -61,24 +65,39 @@ function ListSlot({ on, w, h, anim }: any) {
   )
 }
 
-function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick }: any) {
+function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filtering }: any) {
   const data = card.data || {}
   const hasData = Object.values(data).some(value => Array.isArray(value) ? value.length > 0 : String(value || '').trim() !== '')
   const dataDrag = useDraggable({ id: 'data-' + card.id, disabled: !hasData })
+  const cardDrag = useDraggable({ id: 'card-' + card.id, disabled: filtering })
   const drop = useDroppable({ id: 'drop-card-' + card.id, disabled: boardDrag?.type === 'data' && boardDrag.id === card.id })
+  const cardDrop = useDroppable({ id: 'card-drop-' + card.id, disabled: boardDrag?.type !== 'card' })
   const receivingData = boardDrag && boardDrag.type === 'data' && boardDrag.targetId === card.id
   const acceptingData = boardDrag && boardDrag.type === 'data' && boardDrag.id !== card.id
+  const receivingCard = boardDrag && boardDrag.type === 'card' && boardDrag.targetId === card.id && boardDrag.id !== card.id
   return (
-    <div className="mb-2">
+    <div className="mb-2" ref={cardDrop.setNodeRef} data-card-position={card.id}>
       <div
         ref={drop.setNodeRef}
         data-card={card.id}
         onClick={() => {
           if (!suppressClick.current) onOpen(card)
         }}
-        className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line')}
+        className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData || receivingCard ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line') + (cardDrag.isDragging ? ' opacity-30' : '')}
       >
-        
+        {!filtering && (
+          <div
+            ref={cardDrag.setNodeRef}
+            {...cardDrag.listeners}
+            {...cardDrag.attributes}
+            onClick={e => e.stopPropagation()}
+            style={{ touchAction: 'none' }}
+            className="mb-1 cursor-grab text-[10px] font-medium text-mute active:cursor-grabbing"
+            title="Geser kartu"
+          >
+            Geser kartu
+          </div>
+        )}
         {acceptingData && (
           <div className={'mb-2 rounded border border-dashed px-2 py-1 text-center text-[10px] font-medium ' + (receivingData ? 'border-brass text-brass' : 'border-line text-mute')}>
             {receivingData ? 'Lepas detail di sini' : 'Tujuan detail booking'}
@@ -156,13 +175,20 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     return dateSort === 'oldest' ? comparison : -comparison
   })
   sortedCards.forEach((c: any) => {
-    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} />)
+    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={filtering || dateSort !== 'manual'} />)
   })
 
   return (
     <div className="shrink-0" style={src ? { width: 0, overflow: 'hidden' } : { marginRight: 12 }}>
       <div data-list={list.id} className="w-72 rounded-xl border border-line bg-panel">
-        <div data-list-drag-handle style={{ touchAction: 'none' }} className="flex cursor-grab items-center gap-1 px-3 py-2.5">
+        <div
+          ref={dh.setNodeRef}
+          {...dh.listeners}
+          {...dh.attributes}
+          data-list-drag-handle
+          style={{ touchAction: 'none' }}
+          className="flex cursor-grab items-center gap-1 px-3 py-2.5"
+        >
           {editing ? (
             <input
               autoFocus
@@ -290,10 +316,13 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     const s = String(e.active.id)
     const isList = s.startsWith('lh-')
     const isData = s.startsWith('data-')
-    const did = Number(s.slice(isList ? 3 : 5))
+    const isCard = s.startsWith('card-')
+    const did = Number(s.slice(isList ? 3 : isData ? 5 : 5))
     const r = document.querySelector(isList ? `[data-list="${did}"]` : `[data-card="${did}"]`)!.getBoundingClientRect()
     if (isData) {
       upd({ type: 'data', id: did, h: r.height, targetId: null, anim: false })
+    } else if (isCard) {
+      upd({ type: 'card', id: did, h: r.height, targetId: null, anim: false })
     } else if (isList) {
       const index = board.lists.findIndex((l: any) => l.id === did)
       upd({ type: 'list', id: did, w: r.width, h: r.height, index, fromIndex: index, anim: false })
@@ -306,6 +335,12 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     if (!d) return
     const px = (e.activatorEvent as PointerEvent).clientX + e.delta.x
     if (d.type === 'data') {
+      const targetId = dropTargetCardId(e)
+      const validTargetId = targetId === d.id ? null : targetId
+      if (validTargetId !== d.targetId) upd({ targetId: validTargetId })
+      return
+    }
+    if (d.type === 'card') {
       const targetId = dropTargetCardId(e)
       const validTargetId = targetId === d.id ? null : targetId
       if (validTargetId !== d.targetId) upd({ targetId: validTargetId })
@@ -328,6 +363,25 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       const targetId = dropTargetCardId(e)
       if (!targetId || targetId === d.id) return
       await api('/cards/' + d.id + '/transfer-data', 'PATCH', { target_id: targetId })
+      return load()
+    }
+    if (d.type === 'card') {
+      upd(null)
+      const targetId = dropTargetCardId(e)
+      if (!targetId || targetId === d.id) return
+
+      const sourceList = board.lists.find((l: any) => l.cards.some((c: any) => c.id === d.id))
+      const targetList = board.lists.find((l: any) => l.cards.some((c: any) => c.id === targetId))
+      if (!sourceList || !targetList) return
+
+      const targetIndex = targetList.cards.findIndex((c: any) => c.id === targetId)
+      const sourceIndex = sourceList.cards.findIndex((c: any) => c.id === d.id)
+      if ((sourceList.id === targetList.id) && sourceIndex === targetIndex) return
+
+      await api('/cards/' + d.id + '/move', 'PATCH', {
+        list_id: targetList.id,
+        position: targetIndex,
+      })
       return load()
     }
     if (d.type === 'list') {
@@ -358,6 +412,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   })
   rows.push(<ListSlot key="lend" on={!!dl && dl.index === k} w={dl && dl.w} h={dl && dl.h} anim={dl && dl.anim} />)
   const ghostData = drag && drag.type === 'data' ? board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === drag.id) : null
+  const ghostCard = drag && drag.type === 'card' ? board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === drag.id) : null
   const ghostList = dl ? board.lists.find((l: any) => l.id === dl.id) : null
 
   return (
@@ -420,6 +475,10 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
             <div className="min-w-40 max-w-56 rounded-lg border border-brass/60 bg-raise p-3 text-sm shadow-xl shadow-black/50">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-brass">Detail booking</div>
               <div className="mt-1 truncate font-medium">{ghostData.title}</div>
+            </div>
+          ) : ghostCard ? (
+            <div className="w-64 rounded-lg border border-brass/60 bg-raise p-2.5 text-sm shadow-xl shadow-black/50">
+              <CardFace card={ghostCard} skip={false} />
             </div>
           ) : ghostList ? (
             <div className="w-72 rotate-2 rounded-xl border border-brass/50 bg-panel shadow-2xl shadow-black/60">
