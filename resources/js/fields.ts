@@ -30,7 +30,7 @@ export function statusOf(d: any = {}) {
 const MAP: [string, RegExp][] = [
   ['pria', /pria/], ['wanita', /wanita/], ['urutan', /urutan/], ['tanggal', /tanggal/], ['paket', /paket/],
   ['cetak', /cetak sendiri/], ['tema', /tema/], ['frame', /frame/], ['qr', /qr/], ['warna', /warna/],
-  ['addon', /add ?on/], ['catatan', /catatan/], ['penerima', /penerima/], ['hp', /\bhp\b|telepon|whatsapp/],
+  ['addon', /add ?on/], ['catatan_khusus', /catatan khusus/], ['catatan', /catatan/], ['penerima', /penerima/], ['hp', /\bhp\b|telepon|whatsapp/],
   ['alamat', /alamat/], ['email', /e-?mail/],
 ]
 const BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des']
@@ -74,16 +74,16 @@ export function followDays(card: any, skip = false) {
 }
 
 export const BRIEF_OPTS: [string, string][] = [
-  ['cetak_sendiri', 'Tanpa Cetak'],
-  ['custom_frame', 'Custom Frame'],
-  ['upgrade_banner', 'Upgrade Cetak X Banner '],
+  ['cetak_sendiri', 'Tanpa cetak'],
+  ['custom_frame', 'Frame khusus'],
+  ['upgrade_banner', 'Upgrade ke X Banner'],
   ['addon_banner', 'Tambah X Banner'],
-  ['addon_qr', 'Tambah Cetak Kartu QR'],
-  ['collab', 'Collab'],
-  ['free', 'Free'],
-  ['luar_negeri', 'Luar Negeri'],
-  ['belum_lunas', 'Belum Lunas'],
-  ['cetak_domisili', 'Cetak Domisili'],
+  ['addon_qr', 'Tambah kartu QR cetak'],
+  ['collab', 'Kolaborasi'],
+  ['free', 'Gratis'],
+  ['luar_negeri', 'Luar negeri'],
+  ['belum_lunas', 'Belum lunas'],
+  ['cetak_domisili', 'Cetak domisili'],
 ]
 
 // opsi yang dicentang, urutan mengikuti daftar. Cetak sendiri ikut field cetak (Ya)

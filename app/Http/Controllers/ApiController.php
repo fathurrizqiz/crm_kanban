@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ class ApiController extends Controller
     private const FIELDS = [
         'pria' => 100, 'wanita' => 100, 'urutan' => 200, 'tanggal' => 20, 'paket' => 50,
         'cetak' => 10, 'tema' => 100, 'frame' => 200, 'qr' => 100, 'warna' => 30,
-        'addon' => 300, 'catatan' => 3000, 'penerima' => 150, 'hp' => 40,
+        'addon' => 300, 'catatan' => 3000, 'catatan_khusus' => 3000, 'penerima' => 150, 'hp' => 40,
         'alamat' => 1000, 'email' => 190,
     ];
 
@@ -543,6 +544,38 @@ class ApiController extends Controller
         return $this->ok();
     }
 
+    public function restoreList(Request $request, int $id): JsonResponse
+    {
+        $this->purgeExpiredArchive();
+
+        $list = DB::transaction(function () use ($id): ?object {
+            $list = DB::table('lists')->where('id', $id)->whereNotNull('deleted_at')->lockForUpdate()->first();
+            if (! $list) {
+                return null;
+            }
+
+            $maxPosition = DB::table('lists')
+                ->where('board_id', $list->board_id)
+                ->whereNull('deleted_at')
+                ->max('position');
+
+            DB::table('lists')->where('id', $id)->update([
+                'deleted_at' => null,
+                'position' => $maxPosition === null ? 0 : (int) $maxPosition + 1,
+            ]);
+
+            return $list;
+        });
+
+        if (! $list) {
+            return $this->bad('arsip list tidak ditemukan', 404);
+        }
+
+        $request->attributes->set('audit_detail', 'memulihkan list dari arsip: '.$list->title);
+
+        return $this->ok();
+    }
+
     public function moveList(Request $request, int $id)
     {
         $list = DB::table('lists')->where('id', $id)->whereNull('deleted_at')->first();
@@ -635,6 +668,47 @@ class ApiController extends Controller
         DB::table('cards')->where('id', $id)->update(['deleted_at' => now()]);
         $this->logCard($id, $request, 'memindahkan kartu ke arsip');
         $request->attributes->set('audit_detail', 'arsip kartu: '.$card->title);
+
+        return $this->ok();
+    }
+
+    public function restoreCard(Request $request, int $id): JsonResponse
+    {
+        $this->purgeExpiredArchive();
+
+        $result = DB::transaction(function () use ($id, $request): array {
+            $card = DB::table('cards')->where('id', $id)->whereNotNull('deleted_at')->lockForUpdate()->first();
+            if (! $card) {
+                return ['status' => 'missing'];
+            }
+
+            $list = DB::table('lists')->where('id', $card->list_id)->lockForUpdate()->first();
+            if (! $list || $list->deleted_at !== null) {
+                return ['status' => 'list_archived'];
+            }
+
+            $maxPosition = DB::table('cards')
+                ->where('list_id', $card->list_id)
+                ->whereNull('deleted_at')
+                ->max('position');
+
+            DB::table('cards')->where('id', $id)->update([
+                'deleted_at' => null,
+                'position' => $maxPosition === null ? 0 : (int) $maxPosition + 1,
+            ]);
+            $this->logCard($id, $request, 'memulihkan kartu dari arsip');
+
+            return ['status' => 'restored', 'title' => $card->title];
+        });
+
+        if ($result['status'] === 'missing') {
+            return $this->bad('arsip kartu tidak ditemukan', 404);
+        }
+        if ($result['status'] === 'list_archived') {
+            return $this->bad('pulihkan list terlebih dahulu sebelum kartu', 409);
+        }
+
+        $request->attributes->set('audit_detail', 'memulihkan kartu dari arsip: '.$result['title']);
 
         return $this->ok();
     }
@@ -979,7 +1053,8 @@ class ApiController extends Controller
         $map = [
             'pria' => '/pria/', 'wanita' => '/wanita/', 'urutan' => '/urutan/', 'tanggal' => '/tanggal/',
             'paket' => '/paket/', 'cetak' => '/cetak sendiri/', 'tema' => '/tema/', 'frame' => '/frame/',
-            'qr' => '/qr/', 'warna' => '/warna/', 'addon' => '/add ?on/', 'catatan' => '/catatan/',
+            'qr' => '/qr/', 'warna' => '/warna/', 'addon' => '/add ?on/', 'catatan_khusus' => '/catatan khusus/',
+            'catatan' => '/catatan/',
             'penerima' => '/penerima/', 'hp' => '/\bhp\b|telepon|whatsapp/', 'alamat' => '/alamat/',
             'email' => '/e-?mail/',
         ];

@@ -89,7 +89,7 @@ function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filterin
         onClick={() => {
           if (!suppressClick.current) onOpen(card)
         }}
-        className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData || receivingCard ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line') + (cardDrag.isDragging ? ' opacity-30' : '')}
+        className={'select-none rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData || receivingCard ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line') + (cardDrag.isDragging ? ' opacity-30' : '')}
       >
         {acceptingData && (
           <div className={'mb-2 rounded border border-dashed px-2 py-1 text-center text-[10px] font-medium ' + (receivingData ? 'border-brass text-brass' : 'border-line text-mute')}>
@@ -114,7 +114,7 @@ function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filterin
 function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, onMove, suppressClick }: any) {
   const dh = useDraggable({ id: 'lh-' + list.id })
   const listDrop = useDroppable({ id: 'drop-list-' + list.id })
-  const [dateSort, setDateSort] = useState('manual')
+  const [dateSort, setDateSort] = useState<'manual' | 'oldest' | 'newest'>('manual')
   const [mode, setMode] = useState('')
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
@@ -205,20 +205,18 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
           <button className={btn} onPointerDown={stop} onClick={del}>Hapus</button>
         </div>
         <div className="flex items-center justify-between gap-2 px-3 pt-2 text-xs text-mute">
-          <label htmlFor={'date-sort-' + list.id}>Urutkan tanggal</label>
-          <select
-            id={'date-sort-' + list.id}
-            className={INP + ' m-2 w-36 px-1 py-0.5 text-xs'}
-            value={dateSort}
-            onChange={e => {
-              const value = e.target.value
-              if (value === 'manual' || value === 'oldest' || value === 'newest') setDateSort(value)
-            }}
+          <span>Urutkan tanggal</span>
+          <button
+            type="button"
+            className={btn + ' border border-line'}
+            aria-pressed={dateSort !== 'manual'}
+            aria-label={'Urutan tanggal: ' + dateSort}
+            title="Klik untuk beralih antara manual, tanggal terlama, dan tanggal terbaru"
+            onPointerDown={stop}
+            onClick={() => setDateSort(current => current === 'manual' ? 'oldest' : current === 'oldest' ? 'newest' : 'manual')}
           >
-            <option value="manual">Select</option>
-            <option value="oldest">Tanggal terlama</option>
-            <option value="newest">Tanggal terbaru</option>
-          </select>
+            {dateSort === 'manual' ? 'Manual' : dateSort === 'oldest' ? 'Terlama ↑' : 'Terbaru ↓'}
+          </button>
         </div>
         <div className="px-2">{rows}</div>
         <div className="p-2">
@@ -281,7 +279,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     const d = c.data || {}
     const briefText = briefChips(d).join(' ')
     const labelText = (c.labels || []).map((l: any) => [l.title, l.isi].join(' ')).join(' ')
-    const hay = [c.title, d.pria, d.wanita, d.urutan, d.tanggal, fmtDate(d.tanggal), d.paket, d.cetak, d.tema, d.frame, d.addon, d.catatan, d.penerima, d.hp, d.alamat, d.email, briefText, labelText, c.last_actor].filter(Boolean).join(' ').toLowerCase()
+    const hay = [c.title, d.pria, d.wanita, d.urutan, d.tanggal, fmtDate(d.tanggal), d.paket, d.cetak, d.tema, d.frame, d.addon, d.catatan, d.catatan_khusus, d.penerima, d.hp, d.alamat, d.email, briefText, labelText, c.last_actor].filter(Boolean).join(' ').toLowerCase()
     if (f.q && !hay.includes(f.q.toLowerCase())) return false
     if (f.date && d.tanggal !== f.date) return false
     if (f.month && (d.tanggal || '').slice(5, 7) !== f.month) return false

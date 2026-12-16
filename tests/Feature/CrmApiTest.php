@@ -46,12 +46,13 @@ class CrmApiTest extends TestCase
                     'pria' => 'Ari',
                     'wanita' => 'Nia',
                     'brief' => ['cetak_domisili'],
+                    'catatan_khusus' => 'Tidak boleh dipotong',
                 ],
             ])
             ->assertOk();
 
         $this->assertSame(
-            ['pria' => 'Ari', 'wanita' => 'Nia', 'brief' => ['cetak_domisili']],
+            ['pria' => 'Ari', 'wanita' => 'Nia', 'catatan_khusus' => 'Tidak boleh dipotong', 'brief' => ['cetak_domisili']],
             json_decode(DB::table('cards')->where('id', $cardId)->value('data'), true)
         );
     }
@@ -119,7 +120,7 @@ class CrmApiTest extends TestCase
 
         $this->withHeader('x-booking-key', str_repeat('k', 24))
             ->postJson('/api/public/booking', [
-                'text' => "Panggilan pria: Ari\nPanggilan wanita: Nia\nTanggal acara: 14 Mei 2027",
+                'text' => "Panggilan pria: Ari\nPanggilan wanita: Nia\nTanggal acara: 14 Mei 2027\nCatatan khusus: Jangan ubah desain",
             ])
             ->assertOk()
             ->assertJson(['id' => 1]);
@@ -127,6 +128,7 @@ class CrmApiTest extends TestCase
         $card = DB::table('cards')->where('list_id', $listId)->first();
         $this->assertSame('Ari & Nia', $card->title);
         $this->assertSame('2027-05-14', json_decode($card->data, true)['tanggal']);
+        $this->assertSame('Jangan ubah desain', json_decode($card->data, true)['catatan_khusus']);
         $this->assertSame(1, DB::table('booking_events')->count());
     }
 
@@ -346,5 +348,158 @@ class CrmApiTest extends TestCase
         $this->withHeader('X-Requested-With', 'crm')
             ->patchJson('/api/cards/1/transfer-data', ['target_id' => 2])
             ->assertUnauthorized();
+    }
+
+    public function test_deleted_card_can_be_restored_to_the_end_of_an_active_list(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+        DB::table('cards')->insert([
+            'list_id' => $listId,
+            'title' => 'Kartu aktif',
+            'position' => 0,
+        ]);
+        $cardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Kartu arsip',
+            'position' => 0,
+            'deleted_at' => now()->subDay(),
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$cardId.'/restore')
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('cards', ['id' => $cardId, 'deleted_at' => null, 'position' => 1]);
+        $this->assertDatabaseHas('card_activity', [
+            'card_id' => $cardId,
+            'act' => 'memulihkan kartu dari arsip',
+        ]);
+    }
+
+    public function test_deleted_list_can_be_restored_without_restoring_archived_children(): void
+    {
+        $this->travelTo('2026-12-16 12:00:00');
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        DB::table('lists')->insert([
+            'board_id' => $boardId,
+            'title' => 'List aktif',
+            'position' => 0,
+        ]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'List arsip',
+            'position' => 0,
+            'deleted_at' => now()->subDay(),
+        ]);
+        $activeCardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Kartu aktif',
+            'position' => 0,
+        ]);
+        $archivedCardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Kartu arsip',
+            'position' => 1,
+            'deleted_at' => '2026-12-15 12:00:00',
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/lists/'.$listId.'/restore')
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('lists', ['id' => $listId, 'deleted_at' => null, 'position' => 1]);
+        $this->assertDatabaseHas('cards', ['id' => $activeCardId, 'deleted_at' => null]);
+        $this->assertDatabaseHas('cards', ['id' => $archivedCardId, 'deleted_at' => '2026-12-15 12:00:00']);
+        $this->travelBack();
+    }
+
+    public function test_restore_card_returns_409_when_its_list_is_archived(): void
+    {
+        $this->travelTo('2026-12-16 12:00:00');
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'List arsip',
+            'position' => 0,
+            'deleted_at' => now()->subDay(),
+        ]);
+        $cardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Kartu arsip',
+            'position' => 0,
+            'deleted_at' => '2026-12-15 12:00:00',
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$cardId.'/restore')
+            ->assertConflict()
+            ->assertJson(['error' => 'pulihkan list terlebih dahulu sebelum kartu']);
+
+        $this->assertDatabaseHas('cards', ['id' => $cardId, 'deleted_at' => '2026-12-15 12:00:00']);
+        $this->travelBack();
+    }
+
+    public function test_restore_card_returns_404_after_archive_expiration(): void
+    {
+        $this->travelTo('2026-12-16 12:00:00');
+        $userId = DB::table('users')->insertGetId([
+            'email' => 'admin@example.com',
+            'password_hash' => Hash::make('password-long'),
+            'name' => 'Admin',
+            'role' => 'admin',
+            'created_at' => now(),
+        ]);
+        $boardId = DB::table('boards')->insertGetId(['title' => 'Booking', 'created_at' => now()]);
+        $listId = DB::table('lists')->insertGetId([
+            'board_id' => $boardId,
+            'title' => 'Masuk',
+            'position' => 0,
+        ]);
+        $cardId = DB::table('cards')->insertGetId([
+            'list_id' => $listId,
+            'title' => 'Kartu kedaluwarsa',
+            'position' => 0,
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        $this->withSession(['crm_user_id' => $userId, 'crm_token_version' => 0])
+            ->withHeader('X-Requested-With', 'crm')
+            ->patchJson('/api/cards/'.$cardId.'/restore')
+            ->assertNotFound()
+            ->assertJson(['error' => 'arsip kartu tidak ditemukan']);
+
+        $this->assertDatabaseMissing('cards', ['id' => $cardId]);
+        $this->travelBack();
     }
 }

@@ -64,11 +64,11 @@ export default function CardModal({ card, onClose, onSaved, onRefresh }: any) {
         </div>
         <div className="space-y-5 p-4">
           <div>
-            <span className="mb-2 block text-xs text-mute">Catatan custom</span>
+            <span className="mb-2 block text-xs text-mute">Catatan tambahan</span>
             <CardLabelEditor cardId={card.id} labels={labels} onChange={onRefresh} />
           </div>
           <div>
-            <span className="mb-2 block text-xs text-mute">Catatan Khusus</span>
+            <span className="mb-2 block text-xs text-mute">Catatan khusus</span>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               {BRIEF_OPTS.map(([k, label]) => (
                 <label key={k} className="flex cursor-pointer items-center gap-2 text-sm">
@@ -77,6 +77,10 @@ export default function CardModal({ card, onClose, onSaved, onRefresh }: any) {
                 </label>
               ))}
             </div>
+            <label className="mt-3 block">
+              <span className="mb-1 block text-xs text-mute">Catatan khusus tambahan</span>
+              <textarea rows={3} className={INP} placeholder="Tulis catatan khusus..." value={d.catatan_khusus || ''} onChange={e => set('catatan_khusus', e.target.value)} />
+            </label>
           </div>
           <label className="block">
             <span className="mb-1 block text-xs text-mute">Tempel teks form booking, kolom terisi otomatis</span>

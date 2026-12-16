@@ -79,7 +79,7 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
         <div className="space-y-5 p-4">
           {labels.length > 0 && (
             <div>
-              <span className="mb-2 block text-xs text-mute">Catatan custom</span>
+              <span className="mb-2 block text-xs text-mute">Catatan tambahan</span>
               <div className="space-y-2">
                 {labels.map((l: any) => (
                   <div key={l.id} className="flex gap-2 rounded-lg border border-line bg-ink p-2.5">
@@ -94,14 +94,17 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
             </div>
           )}
 
-          {checkedBrief.length > 0 && (
+          {(checkedBrief.length > 0 || d.catatan_khusus) && (
             <div>
-              <span className="mb-2 block text-xs text-mute">Catatan Khusus</span>
-              <div className="flex flex-wrap gap-1.5">
-                {checkedBrief.map(([k, lbl]) => (
-                  <span key={k} className="rounded border border-brass/40 bg-brass/10 px-2 py-0.5 text-xs font-medium text-brass">{lbl}</span>
-                ))}
-              </div>
+              <span className="mb-2 block text-xs text-mute">Catatan khusus</span>
+              {checkedBrief.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {checkedBrief.map(([k, lbl]) => (
+                    <span key={k} className="rounded border border-brass/40 bg-brass/10 px-2 py-0.5 text-xs font-medium text-brass">{lbl}</span>
+                  ))}
+                </div>
+              )}
+              {d.catatan_khusus && <p className="mt-2 whitespace-pre-wrap text-sm text-white/90">{d.catatan_khusus}</p>}
             </div>
           )}
 
@@ -164,6 +167,7 @@ export default function Archive({ tick }: { tick?: number }) {
   const [offsetMs, setOffsetMs] = useState(0)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [q, setQ] = useState('')
+  const [restoring, setRestoring] = useState<string | null>(null)
 
   const syncClock = (serverNow?: string) => {
     if (!serverNow) return
@@ -180,6 +184,21 @@ export default function Archive({ tick }: { tick?: number }) {
       setCards(res.cards || [])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const restore = async (kind: 'card' | 'list', id: number) => {
+    const key = kind + '-' + id
+    setRestoring(key)
+    try {
+      await api('/' + kind + 's/' + id + '/restore', 'PATCH')
+      if (kind === 'list' && selected?.id === id) {
+        setSelected(null)
+        setOpenCard(null)
+      }
+      await loadArchive()
+    } finally {
+      setRestoring(null)
     }
   }
 
@@ -218,6 +237,13 @@ export default function Archive({ tick }: { tick?: number }) {
             <div className="text-xs text-mute">Board: {selected.board_title || '-'}</div>
             <h2 className="truncate font-serif text-2xl font-semibold">{selected.title}</h2>
           </div>
+          <button
+            className="rounded-md border border-ok/40 bg-ok/10 px-3 py-1.5 text-sm font-medium text-ok hover:bg-ok/20 disabled:opacity-50"
+            disabled={restoring === 'list-' + selected.id}
+            onClick={() => restore('list', selected.id)}
+          >
+            {restoring === 'list-' + selected.id ? 'Memulihkan...' : 'Pulihkan list'}
+          </button>
           <span className={'rounded-md border px-2.5 py-1 text-xs font-medium ' + cd.cls}>
             Hapus otomatis: {cd.label}
           </span>
@@ -291,7 +317,7 @@ export default function Archive({ tick }: { tick?: number }) {
     if (tab !== 'all' && kind !== tab) return false
     if (!q.trim()) return true
     const d = item.data || {}
-    const hay = [item.title, item.board_title, item.list_title, d.pria, d.wanita, d.hp, d.email].filter(Boolean).join(' ').toLowerCase()
+    const hay = [item.title, item.board_title, item.list_title, d.pria, d.wanita, d.catatan, d.catatan_khusus, d.hp, d.email].filter(Boolean).join(' ').toLowerCase()
     return hay.includes(q.trim().toLowerCase())
   })
 
@@ -357,9 +383,21 @@ export default function Archive({ tick }: { tick?: number }) {
                     <span>Hitung mundur: <span className="text-white/90">{cd.label}</span></span>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md border border-line bg-raise px-3 py-1.5 text-xs font-medium text-white">
-                  Lihat detail →
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-md border border-line bg-raise px-3 py-1.5 text-xs font-medium text-white">
+                    Lihat detail →
+                  </span>
+                  <button
+                    className="rounded-md border border-ok/40 bg-ok/10 px-3 py-1.5 text-xs font-medium text-ok hover:bg-ok/20 disabled:opacity-50"
+                    disabled={restoring === (isList ? 'list-' : 'card-') + item.id}
+                    onClick={e => {
+                      e.stopPropagation()
+                      restore(isList ? 'list' : 'card', item.id)
+                    }}
+                  >
+                    {restoring === (isList ? 'list-' : 'card-') + item.id ? 'Memulihkan...' : 'Pulihkan'}
+                  </button>
+                </div>
               </div>
             )
           })}
