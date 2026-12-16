@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DndContext, DragMoveEvent, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { api } from './api'
 import CardModal from './CardModal'
@@ -6,6 +6,15 @@ import { DOT, INP, briefChips, MONTHS, fmtDate, followDays, hDay, parseBooking, 
 import { LabelStrip } from './CardLabel'
 
 const qsa = (sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel))
+const AUTO_REFRESH_STORAGE_KEY = 'board-auto-refresh-seconds'
+const AUTO_REFRESH_OPTIONS = [
+  { seconds: 0, label: 'Mati' },
+  { seconds: 5, label: '5 detik' },
+  { seconds: 15, label: '15 detik' },
+  { seconds: 30, label: '30 detik' },
+  { seconds: 60, label: '1 menit' },
+  { seconds: 300, label: '5 menit' },
+]
 
 function CardFace({ card, skip }: any) {
   const d = card.data || {}
@@ -35,15 +44,6 @@ function CardFace({ card, skip }: any) {
   )
 }
 
-// slot kosong: tinggi dianimasikan 0 -> tinggi kartu, bikin kartu lain geser halus
-function Slot({ on, h, anim }: any) {
-  return (
-    <div className="overflow-hidden" style={{ height: on ? h + 8 : 0, transition: anim ? 'height 150ms ease' : 'none' }}>
-      <div className="rounded-lg bg-white/[0.06]" style={{ height: h }} />
-    </div>
-  )
-}
-
 function ListSlot({ on, w, h, anim }: any) {
   return (
     <div className="shrink-0 overflow-hidden" style={{ width: on ? w + 12 : 0, transition: anim ? 'width 150ms ease' : 'none' }}>
@@ -52,8 +52,7 @@ function ListSlot({ on, w, h, anim }: any) {
   )
 }
 
-function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen, suppressClick }: any) {
-  const drag = useDraggable({ id: 'drag-' + card.id, disabled: locked })
+function CardItem({ card, locked, skip, drag: boardDrag, onOpen, suppressClick }: any) {
   const data = card.data || {}
   const hasData = Object.values(data).some(value => Array.isArray(value) ? value.length > 0 : String(value || '').trim() !== '')
   const dataDrag = useDraggable({ id: 'data-' + card.id, disabled: locked || !hasData })
@@ -61,7 +60,7 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen, suppressCl
   const receivingData = boardDrag && boardDrag.type === 'data' && boardDrag.targetId === card.id
   const acceptingData = boardDrag && boardDrag.type === 'data' && boardDrag.id !== card.id
   return (
-    <div className={src ? '' : 'mb-2'} style={src ? { height: 0, overflow: 'hidden' } : undefined}>
+    <div className="mb-2">
       <div
         ref={drop.setNodeRef}
         data-card={card.id}
@@ -70,33 +69,15 @@ function CardItem({ card, src, locked, skip, drag: boardDrag, onOpen, suppressCl
         }}
         className={'rounded-lg border bg-raise p-2.5 text-sm hover:border-brass/60 ' + (receivingData ? 'border-brass ring-2 ring-brass/40 ' : acceptingData ? 'border-brass/40 ' : 'border-line')}
       >
-        {hasData && (
-          <button
-            ref={dataDrag.setNodeRef}
-            {...dataDrag.listeners}
-            {...dataDrag.attributes}
-            data-card-data
-            type="button"
-            disabled={locked}
-            onClick={e => e.stopPropagation()}
-            title="Seret pegangan ini ke kartu tujuan. Kartu sumber akan masuk Arsip."
-            style={{ touchAction: 'none' }}
-            className={'mb-2 flex w-full items-center gap-2 rounded-md border border-brass/40 bg-brass/10 px-2.5 py-1.5 text-xs font-medium text-brass hover:bg-brass/20 ' + (locked ? 'cursor-not-allowed opacity-50' : 'cursor-grab') + (dataDrag.isDragging ? ' opacity-30' : '')}
-          >
-            <span aria-hidden="true" className="text-sm leading-none">⋮⋮</span>
-            <span className="flex-1 text-left">Tekan Kartu jika ingin memindahkan</span>
-            <span aria-hidden="true">→</span>
-          </button>
-        )}
+        
+        
         {acceptingData && (
           <div className={'mb-2 rounded border border-dashed px-2 py-1 text-center text-[10px] font-medium ' + (receivingData ? 'border-brass text-brass' : 'border-line text-mute')}>
             {receivingData ? 'Lepas detail di sini' : 'Tujuan detail booking'}
           </div>
         )}
-        <div ref={drag.setNodeRef} {...drag.listeners} {...drag.attributes} style={{ touchAction: 'none' }}>
-          <LabelStrip labels={card.labels || []} />
-          <CardFace card={card} skip={skip} />
-        </div>
+        <LabelStrip labels={card.labels || []} />
+        <CardFace card={card} skip={skip} />
       </div>
     </div>
   )
@@ -147,24 +128,16 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     }
   }
 
-  const dc = drag && drag.type === 'card' ? drag : null
   const src = !!drag && drag.type === 'list' && drag.id === list.id
   const rows: any[] = []
-  let k = 0
   cards.forEach((c: any) => {
-    const isSrc = !!dc && dc.id === c.id
-    if (!isSrc) {
-      rows.push(<Slot key={'s' + c.id} on={!!dc && dc.listId === list.id && dc.index === k} h={dc && dc.h} anim={dc && dc.anim} />)
-      k++
-    }
-    rows.push(<CardItem key={c.id} card={c} src={isSrc} locked={filtering} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} />)
+    rows.push(<CardItem key={c.id} card={c} locked={filtering} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} />)
   })
-  rows.push(<Slot key="end" on={!!dc && dc.listId === list.id && dc.index === k} h={dc && dc.h} anim={dc && dc.anim} />)
 
   return (
     <div className="shrink-0" style={src ? { width: 0, overflow: 'hidden' } : { marginRight: 12 }}>
-      <div data-list={list.id} className={'w-72 rounded-xl border bg-panel ' + (dc && dc.listId === list.id ? 'border-brass/70' : 'border-line')}>
-        <div ref={dh.setNodeRef} {...dh.listeners} {...dh.attributes} data-list-drag-handle style={{ touchAction: 'none' }} className="flex cursor-grab items-center gap-1 px-3 py-2.5">
+      <div data-list={list.id} className="w-72 rounded-xl border border-line bg-panel">
+        <div data-list-drag-handle style={{ touchAction: 'none' }} className="flex cursor-grab items-center gap-1 px-3 py-2.5">
           {editing ? (
             <input
               autoFocus
@@ -217,14 +190,25 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
   const [title, setTitle] = useState('')
   const [open, setOpen] = useState<any>(null)
   const [drag, setDrag] = useState<any>(null)
+  const [autoRefreshSeconds, setAutoRefreshSeconds] = useState(() => {
+    const saved = localStorage.getItem(AUTO_REFRESH_STORAGE_KEY)
+    if (saved === null) return 60
+    const seconds = Number(saved)
+    return AUTO_REFRESH_OPTIONS.some(option => option.seconds === seconds) ? seconds : 60
+  })
   const [f, setF] = useState({ q: '', date: '', month: '', status: '' })
   const dr = useRef<any>(null)
   const suppressClick = useRef(false)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   )
-  const load = () => api('/boards/' + id).then(b => { if (!dr.current) setBoard(b) })
-  useEffect(() => { load() }, [id, tick])
+  const load = useCallback(() => api('/boards/' + id).then(b => { if (!dr.current) setBoard(b) }), [id])
+  useEffect(() => { load() }, [load, tick])
+  useEffect(() => {
+    if (autoRefreshSeconds === 0) return
+    const interval = window.setInterval(load, autoRefreshSeconds * 1000)
+    return () => window.clearInterval(interval)
+  }, [autoRefreshSeconds, load])
 
   const upd = (p: any) => {
     dr.current = p && { ...dr.current, ...p }
@@ -267,15 +251,11 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     const isData = s.startsWith('data-')
     const did = Number(s.slice(isList ? 3 : 5))
     const r = document.querySelector(isList ? `[data-list="${did}"]` : `[data-card="${did}"]`)!.getBoundingClientRect()
-    if (isList) {
+    if (isData) {
+      upd({ type: 'data', id: did, h: r.height, targetId: null, anim: false })
+    } else if (isList) {
       const index = board.lists.findIndex((l: any) => l.id === did)
       upd({ type: 'list', id: did, w: r.width, h: r.height, index, fromIndex: index, anim: false })
-    } else if (isData) {
-      upd({ type: 'data', id: did, h: r.height, targetId: null, anim: false })
-    } else {
-      const list = board.lists.find((l: any) => l.cards.some((c: any) => c.id === did))
-      const index = list.cards.findIndex((c: any) => c.id === did)
-      upd({ type: 'card', id: did, h: r.height, listId: list.id, index, fromList: list.id, fromIndex: index, anim: false })
     }
     setTimeout(() => dr.current && upd({ anim: true }), 50)
   }
@@ -284,7 +264,6 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     const d = dr.current
     if (!d) return
     const px = (e.activatorEvent as PointerEvent).clientX + e.delta.x
-    const py = (e.activatorEvent as PointerEvent).clientY + e.delta.y
     if (d.type === 'data') {
       const overId = e.over ? String(e.over.id) : ''
       const targetId = overId.startsWith('drop-card-') ? Number(overId.slice(10)) : null
@@ -297,17 +276,6 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       if (index !== d.index) upd({ index })
       return
     }
-    let best: any = null
-    let bd = Infinity
-    qsa('[data-list]').forEach(n => {
-      const r = n.getBoundingClientRect()
-      const dx = px < r.left ? r.left - px : px > r.right ? px - r.right : 0
-      if (dx < bd) { bd = dx; best = n }
-    })
-    if (!best) return
-    const listId = Number(best.dataset.list)
-    const index = qsa('[data-card]', best).filter(n => Number(n.dataset.card) !== d.id).filter(n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 < py }).length
-    if (listId !== d.listId || index !== d.index) upd({ listId, index })
   }
 
   const onDragEnd = async (e: any) => {
@@ -332,15 +300,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
       await api('/lists/' + d.id + '/move', 'PATCH', { position: d.index })
       return load()
     }
-    if (d.listId === d.fromList && d.index === d.fromIndex) return upd(null)
-    const card = board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === d.id)
-    const lists = board.lists.map((l: any) => ({ ...l, cards: l.cards.filter((c: any) => c.id !== d.id) }))
-    const target = lists.find((l: any) => l.id === d.listId)
-    target.cards.splice(Math.min(d.index, target.cards.length), 0, card)
-    setBoard({ ...board, lists })
     upd(null)
-    await api('/cards/' + d.id + '/move', 'PATCH', { list_id: d.listId, position: d.index })
-    load()
   }
 
   if (!board) return <p className="p-8 text-mute">Memuat board...</p>
@@ -357,7 +317,6 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
     rows.push(<ListCol key={l.id} list={l} cards={l.cards.filter((c: any) => show(c, !!board.no_follow || !!l.is_done))} drag={drag} filtering={filtering} skip={!!board.no_follow || !!l.is_done} i={i} n={board.lists.length} onChange={load} onOpen={setOpen} onMove={moveList} suppressClick={suppressClick} />)
   })
   rows.push(<ListSlot key="lend" on={!!dl && dl.index === k} w={dl && dl.w} h={dl && dl.h} anim={dl && dl.anim} />)
-  const ghostCard = drag && drag.type === 'card' ? board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === drag.id) : null
   const ghostData = drag && drag.type === 'data' ? board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === drag.id) : null
   const ghostList = dl ? board.lists.find((l: any) => l.id === dl.id) : null
 
@@ -368,6 +327,20 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
         <label className="flex cursor-pointer items-center gap-2 text-xs text-mute" title="Centang untuk board arsip, kartu di board ini tidak diberi auto follow up">
           <input type="checkbox" className="accent-brass" checked={!!board.no_follow} onChange={toggleFollow} />
           Tanpa auto follow up
+        </label>
+        <label className="flex items-center gap-2 text-xs text-mute" title="Pilih interval untuk memuat ulang board otomatis">
+          Auto refresh
+          <select
+            className={INP + ' w-auto'}
+            value={autoRefreshSeconds}
+            onChange={e => {
+              const seconds = Number(e.target.value)
+              setAutoRefreshSeconds(seconds)
+              localStorage.setItem(AUTO_REFRESH_STORAGE_KEY, String(seconds))
+            }}
+          >
+            {AUTO_REFRESH_OPTIONS.map(option => <option key={option.seconds} value={option.seconds}>{option.label}</option>)}
+          </select>
         </label>
         <input className={INP + ' w-52'} placeholder="Cari nama mempelai..." value={f.q} onChange={e => set('q', e.target.value)} />
         <input className={INP + ' w-36'} type="date" value={f.date} onChange={e => set('date', e.target.value)} />
@@ -407,10 +380,6 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
             <div className="min-w-40 max-w-56 rounded-lg border border-brass/60 bg-raise p-3 text-sm shadow-xl shadow-black/50">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-brass">Detail booking</div>
               <div className="mt-1 truncate font-medium">{ghostData.title}</div>
-            </div>
-          ) : ghostCard ? (
-            <div className="w-full rounded-lg border border-line bg-raise p-2.5 text-sm opacity-60 shadow-lg shadow-black/40">
-              <CardFace card={ghostCard} />
             </div>
           ) : ghostList ? (
             <div className="w-72 rotate-2 rounded-xl border border-brass/50 bg-panel shadow-2xl shadow-black/60">
