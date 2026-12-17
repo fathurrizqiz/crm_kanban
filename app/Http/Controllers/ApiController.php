@@ -22,7 +22,7 @@ class ApiController extends Controller
 
     private const COLORS = ['biru', 'pink', 'merah', 'oranye', 'hijau'];
 
-    private const BRIEF = ['custom_frame', 'upgrade_banner', 'addon_banner', 'addon_qr', 'collab', 'free', 'luar_negeri', 'belum_lunas', 'cetak_domisili'];
+    private const BRIEF = ['custom_frame', 'addon_frame', 'upgrade_banner', 'addon_banner', 'addon_qr', 'collab', 'free', 'luar_negeri', 'belum_lunas', 'cetak_domisili'];
 
     private const FIELDS = [
         'pria' => 100, 'wanita' => 100, 'urutan' => 200, 'tanggal' => 20, 'paket' => 50,

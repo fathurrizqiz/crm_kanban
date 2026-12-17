@@ -1,14 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { COLORS, LabelStrip } from './CardLabel'
-import { BRIEF_OPTS, DOT, GROUPS, LABEL, briefChips, fmtDate, hDay, statusOf, timeAgo } from './fields'
-
-const fmtDateTime = (iso?: string) => {
-  if (!iso) return '-'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
+import { BRIEF_OPTS, DOT, GROUPS, LABEL, briefChips, fmtDate, fmtDateTime, hDay, statusOf, timeAgo } from './fields'
 
 function countdownInfo(expiresAt: string, nowMs: number) {
   const ms = Math.max(0, new Date(expiresAt).getTime() - nowMs)

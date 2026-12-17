@@ -38,6 +38,7 @@ const dropTargetCardId = (event: DragMoveEvent | DragEndEvent): number | null =>
   return card ? Number(card.dataset.card) : null
 }
 const AUTO_REFRESH_STORAGE_KEY = 'board-auto-refresh-seconds'
+const DATE_SORT_STORAGE_PREFIX = 'board-list-date-sort-'
 const AUTO_REFRESH_OPTIONS = [
   { seconds: 0, label: 'Mati' },
   { seconds: 5, label: '5 detik' },
@@ -123,7 +124,11 @@ function CardItem({ card, skip, drag: boardDrag, onOpen, suppressClick, filterin
 function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, onMove, suppressClick }: any) {
   const dh = useDraggable({ id: 'lh-' + list.id })
   const listDrop = useDroppable({ id: 'drop-list-' + list.id })
-  const [dateSort, setDateSort] = useState<'manual' | 'oldest' | 'newest'>('manual')
+  const dateSortStorageKey = DATE_SORT_STORAGE_PREFIX + list.id
+  const [dateSort, setDateSort] = useState<'manual' | 'oldest' | 'newest'>(() => {
+    const saved = localStorage.getItem(dateSortStorageKey)
+    return saved === 'oldest' || saved === 'newest' ? saved : 'manual'
+  })
   const [mode, setMode] = useState('')
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
@@ -166,6 +171,11 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
       onChange()
     }
   }
+  const cycleDateSort = () => {
+    const next: typeof dateSort = dateSort === 'manual' ? 'oldest' : dateSort === 'oldest' ? 'newest' : 'manual'
+    setDateSort(next)
+    localStorage.setItem(dateSortStorageKey, next)
+  }
 
   const src = !!drag && drag.type === 'list' && drag.id === list.id
   const rows: any[] = []
@@ -178,7 +188,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     return dateSort === 'oldest' ? comparison : -comparison
   })
   sortedCards.forEach((c: any) => {
-    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={filtering || dateSort !== 'manual'} />)
+    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={filtering} />)
   })
 
   return (
@@ -222,7 +232,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
             aria-label={'Urutan tanggal: ' + dateSort}
             title="Klik untuk beralih antara manual, tanggal terlama, dan tanggal terbaru"
             onPointerDown={stop}
-            onClick={() => setDateSort(current => current === 'manual' ? 'oldest' : current === 'oldest' ? 'newest' : 'manual')}
+            onClick={cycleDateSort}
           >
             {dateSort === 'manual' ? 'Manual' : dateSort === 'oldest' ? 'Terlama ↑' : 'Terbaru ↓'}
           </button>
@@ -417,6 +427,8 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
 
       const sourceIndex = sourceList.cards.findIndex((c: any) => c.id === d.id)
       if (sourceList.id === targetList.id && sourceIndex === targetIndex) return
+      const sourceDateSort = localStorage.getItem(DATE_SORT_STORAGE_PREFIX + sourceList.id)
+      if (sourceList.id === targetList.id && (sourceDateSort === 'oldest' || sourceDateSort === 'newest')) return
 
       await api('/cards/' + d.id + '/move', 'PATCH', { list_id: targetList.id, position: targetIndex })
       return load(previousCardPositions)

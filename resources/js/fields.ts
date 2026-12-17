@@ -75,13 +75,14 @@ export function followDays(card: any, skip = false) {
 
 export const BRIEF_OPTS: [string, string][] = [
   ['cetak_sendiri', 'Tanpa cetak'],
-  ['custom_frame', 'Frame khusus'],
+  ['custom_frame', 'Custom Frame'],
+  ['addon_frame', 'Tambah Frame'],
   ['upgrade_banner', 'Upgrade ke X Banner'],
   ['addon_banner', 'Tambah X Banner'],
   ['addon_qr', 'Tambah kartu QR cetak'],
-  ['collab', 'Kolaborasi'],
+  ['collab', 'Collab'],
   ['free', 'Gratis'],
-  ['luar_negeri', 'Luar negeri'],
+  ['luar_negeri', 'Luar Negeri'],
   ['belum_lunas', 'Belum lunas'],
   ['cetak_domisili', 'Cetak domisili'],
 ]
@@ -100,12 +101,23 @@ export function hDay(tanggal?: string): number | null {
   return d >= 0 ? d : null
 }
 
-export function timeAgo(isoStr?: string): string {
-  if (!isoStr) return ''
+function parseTimestamp(isoStr: string): Date {
   const timestamp = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoStr)
     ? isoStr
     : isoStr.replace(' ', 'T') + 'Z'
-  const mins = Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000)
+  return new Date(timestamp)
+}
+
+export function fmtDateTime(isoStr?: string): string {
+  if (!isoStr) return '-'
+  const date = parseTimestamp(isoStr)
+  if (Number.isNaN(date.getTime())) return isoStr
+  return date.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+export function timeAgo(isoStr?: string): string {
+  if (!isoStr) return ''
+  const mins = Math.floor((Date.now() - parseTimestamp(isoStr).getTime()) / 60000)
   if (!Number.isFinite(mins)) return ''
   if (mins < 1) return 'baru saja'
   if (mins < 60) return mins + ' mnt lalu'

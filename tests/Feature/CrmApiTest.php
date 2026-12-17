@@ -16,7 +16,7 @@ class CrmApiTest extends TestCase
         $this->getJson('/api/boards')->assertUnauthorized();
     }
 
-    public function test_card_accepts_cetak_domisili_brief_option(): void
+    public function test_card_accepts_supported_brief_options(): void
     {
         $userId = DB::table('users')->insertGetId([
             'email' => 'admin@example.com',
@@ -45,14 +45,14 @@ class CrmApiTest extends TestCase
                 'data' => [
                     'pria' => 'Ari',
                     'wanita' => 'Nia',
-                    'brief' => ['cetak_domisili'],
+                    'brief' => ['cetak_domisili', 'addon_frame'],
                     'catatan_khusus' => 'Tidak boleh dipotong',
                 ],
             ])
             ->assertOk();
 
         $this->assertSame(
-            ['pria' => 'Ari', 'wanita' => 'Nia', 'catatan_khusus' => 'Tidak boleh dipotong', 'brief' => ['cetak_domisili']],
+            ['pria' => 'Ari', 'wanita' => 'Nia', 'catatan_khusus' => 'Tidak boleh dipotong', 'brief' => ['cetak_domisili', 'addon_frame']],
             json_decode(DB::table('cards')->where('id', $cardId)->value('data'), true)
         );
     }
