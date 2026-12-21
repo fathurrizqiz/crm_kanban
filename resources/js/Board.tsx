@@ -183,18 +183,18 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
   const todayTimestamp = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
   const distanceFromToday = (date: string) => {
     const timestamp = Date.parse(date + 'T00:00:00Z')
-    return Number.isNaN(timestamp) ? Number.POSITIVE_INFINITY : Math.abs(timestamp - todayTimestamp)
+    return Number.isNaN(timestamp) ? null : Math.abs(timestamp - todayTimestamp)
   }
   const sortedCards = dateSort === 'manual' ? cards : [...cards].sort((a: any, b: any) => {
     const dateA = a.data?.tanggal || ''
     const dateB = b.data?.tanggal || ''
     if (!dateA) return dateB ? 1 : 0
     if (!dateB) return -1
-    if (dateSort === 'newest') {
-      return distanceFromToday(dateA) - distanceFromToday(dateB)
-    }
-    const comparison = String(dateA).localeCompare(String(dateB))
-    return comparison
+    const distanceA = distanceFromToday(dateA)
+    const distanceB = distanceFromToday(dateB)
+    if (distanceA === null) return distanceB === null ? 0 : 1
+    if (distanceB === null) return -1
+    return dateSort === 'newest' ? distanceA - distanceB : distanceB - distanceA
   })
   sortedCards.forEach((c: any) => {
     rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={filtering} />)
