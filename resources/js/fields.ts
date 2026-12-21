@@ -74,17 +74,18 @@ export function followDays(card: any, skip = false) {
 }
 
 export const BRIEF_OPTS: [string, string][] = [
-  ['cetak_sendiri', 'Tanpa cetak'],
+  ['cetak_sendiri', 'Tanpa Cetak'],
   ['custom_frame', 'Custom Frame'],
   ['addon_frame', 'Tambah Frame'],
   ['upgrade_banner', 'Upgrade ke X Banner'],
   ['addon_banner', 'Tambah X Banner'],
-  ['addon_qr', 'Tambah kartu QR cetak'],
+  ['addon_qr_cetak', 'Tambah kartu QR cetak'],
+  ['addon_qr', 'Tambah kartu QR'],
   ['collab', 'Collab'],
   ['free', 'Gratis'],
   ['luar_negeri', 'Luar Negeri'],
-  ['belum_lunas', 'Belum lunas'],
-  ['cetak_domisili', 'Cetak domisili'],
+  ['belum_lunas', 'Belum Lunas'],
+  ['cetak_domisili', 'Cetak Domisili'],
 ]
 
 // opsi yang dicentang, urutan mengikuti daftar. Cetak sendiri ikut field cetak (Ya)
