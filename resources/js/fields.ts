@@ -75,6 +75,7 @@ export function followDays(card: any, skip = false) {
 
 export const BRIEF_OPTS: [string, string][] = [
   ['cetak_sendiri', 'Tanpa Cetak'],
+  ['cetak_sendiri', 'Tanpa Cetak'],
   ['custom_frame', 'Custom Frame'],
   ['addon_frame', 'Tambah Frame'],
   ['upgrade_banner', 'Upgrade ke X Banner'],
@@ -84,6 +85,8 @@ export const BRIEF_OPTS: [string, string][] = [
   ['collab', 'Collab'],
   ['free', 'Gratis'],
   ['luar_negeri', 'Luar Negeri'],
+  ['belum_lunas', 'Belum Lunas'],
+  ['cetak_domisili', 'Cetak Domisili'],
   ['belum_lunas', 'Belum Lunas'],
   ['cetak_domisili', 'Cetak Domisili'],
 ]
