@@ -75,11 +75,10 @@ export function followDays(card: any, skip = false) {
 
 export const BRIEF_OPTS: [string, string][] = [
   ['cetak_sendiri', 'Tanpa Cetak'],
-  ['custom_frame', 'Custom Frame'],
+  ['custom_frame', 'Custom Desain'],
   ['addon_frame', 'Tambah Frame'],
-  ['upgrade_banner', 'Upgrade ke X Banner'],
+  ['upgrade_banner', 'Upgrade X Banner'],
   ['addon_banner', 'Tambah X Banner'],
-  ['addon_qr_cetak', 'Tambah kartu QR Cetak'],
   ['addon_qr', 'Tambah kartu QR'],
   ['collab', 'Collab'],
   ['free', 'Gratis'],
