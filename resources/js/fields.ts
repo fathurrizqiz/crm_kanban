@@ -79,7 +79,7 @@ export const BRIEF_OPTS: [string, string][] = [
   ['addon_frame', 'Tambah Frame'],
   ['upgrade_banner', 'Upgrade X Banner'],
   ['addon_banner', 'Tambah X Banner'],
-  ['addon_qr', 'Tambah kartu QR'],
+  ['addon_qr', 'Tambah Kartu QR'],
   ['collab', 'Collab'],
   ['free', 'Gratis'],
   ['luar_negeri', 'Luar Negeri'],

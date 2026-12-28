@@ -495,20 +495,22 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
             {AUTO_REFRESH_OPTIONS.map(option => <option key={option.seconds} value={option.seconds}>{option.label}</option>)}
           </select>
         </label>
-        <input className={INP + ' w-52'} placeholder="Cari nama mempelai..." value={f.q} onChange={e => set('q', e.target.value)} />
-        <input className={INP + ' w-36'} type="date" value={f.date} onChange={e => set('date', e.target.value)} />
-        <select className={INP + ' w-auto'} value={f.month} onChange={e => set('month', e.target.value)}>
-          <option value="">Semua bulan</option>
-          {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-        </select>
-        <select className={INP + ' w-auto'} value={f.status} onChange={e => set('status', e.target.value)}>
-          <option value="">Semua status</option>
-          <option value="hijau">Lengkap</option>
-          <option value="kuning">Kurang</option>
-          <option value="merah">Data kosong</option>
-          <option value="followup">Perlu follow up</option>
-        </select>
-        {filtering && <button className="text-sm text-mute hover:text-white" onClick={() => setF({ q: '', date: '', month: '', status: '' })}>Reset</button>}
+        <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto">
+          <input className={INP + ' !w-auto min-w-0 flex-1'} placeholder="Cari nama mempelai..." value={f.q} onChange={e => set('q', e.target.value)} />
+          <input className={INP + ' !w-40 shrink-0'} type="date" value={f.date} onChange={e => set('date', e.target.value)} />
+          <select className={INP + ' !w-40 shrink-0'} value={f.month} onChange={e => set('month', e.target.value)}>
+            <option value="">Semua bulan</option>
+            {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
+          </select>
+          <select className={INP + ' !w-44 shrink-0'} value={f.status} onChange={e => set('status', e.target.value)}>
+            <option value="">Semua status</option>
+            <option value="hijau">Lengkap</option>
+            <option value="kuning">Kurang</option>
+            <option value="merah">Data kosong</option>
+            <option value="followup">Perlu follow up</option>
+          </select>
+          {filtering && <button className="shrink-0 text-sm text-mute hover:text-white" onClick={() => setF({ q: '', date: '', month: '', status: '' })}>Reset</button>}
+        </div>
       </div>
       {filtering && (() => {
         const vis = board.lists.reduce((n: number, l: any) => n + l.cards.filter((c: any) => show(c, !!board.no_follow || !!l.is_done)).length, 0)
