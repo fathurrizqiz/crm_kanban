@@ -188,10 +188,6 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
   const rows: any[] = []
   const today = new Date()
   const todayTimestamp = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
-  const distanceFromToday = (date: string) => {
-    const timestamp = Date.parse(date + 'T00:00:00Z')
-    return Number.isNaN(timestamp) ? null : Math.abs(timestamp - todayTimestamp)
-  }
   const dateFilteredCards = dateFilter === 'all' ? cards : cards.filter((card: any) => {
     const date = card.data?.tanggal || ''
     const timestamp = Date.parse(date + 'T00:00:00Z')
@@ -203,12 +199,11 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     const dateB = b.data?.tanggal || ''
     if (!dateA) return dateB ? 1 : 0
     if (!dateB) return -1
-    if (dateFilter === 'past') return dateSort === 'newest' ? dateA.localeCompare(dateB) : dateB.localeCompare(dateA)
-    const distanceA = distanceFromToday(dateA)
-    const distanceB = distanceFromToday(dateB)
-    if (distanceA === null) return distanceB === null ? 0 : 1
-    if (distanceB === null) return -1
-    return dateSort === 'newest' ? distanceA - distanceB : distanceB - distanceA
+    const timestampA = Date.parse(dateA + 'T00:00:00Z')
+    const timestampB = Date.parse(dateB + 'T00:00:00Z')
+    if (Number.isNaN(timestampA)) return Number.isNaN(timestampB) ? 0 : 1
+    if (Number.isNaN(timestampB)) return -1
+    return dateSort === 'newest' ? timestampA - timestampB : timestampB - timestampA
   })
   sortedCards.forEach((c: any) => {
     rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={localFiltering} />)
