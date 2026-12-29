@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from 'react'
 import { api } from './api'
 import { INP } from './fields'
+import ThemeToggle from './ThemeToggle'
+import type { Theme } from './theme'
 
-export default function Login({ onDone }: { onDone: () => Promise<void> }) {
+export default function Login({ onDone, theme, onToggleTheme }: { onDone: () => Promise<void>; theme: Theme; onToggleTheme: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -25,6 +27,9 @@ export default function Login({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <div className="relative grid h-full place-items-center bg-ink font-sans overflow-hidden">
+      <div className="fixed right-4 top-4 z-20">
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} className="rounded-md border border-line bg-panel/90 px-3 py-2 text-sm text-mute hover:text-foreground" />
+      </div>
       {/* Animated background pattern */}
       <div className="absolute inset-0 bg-pattern"></div>
       
@@ -145,7 +150,7 @@ export default function Login({ onDone }: { onDone: () => Promise<void> }) {
             {/* Submit Button */}
             <button 
               type="submit" 
-              className="btn-submit w-full rounded-lg bg-brass py-3 text-sm font-semibold text-ink animate-pulse-glow"
+              className="btn-submit w-full rounded-lg bg-brass py-3 text-sm font-semibold text-on-brass animate-pulse-glow"
             >
               Masuk
             </button>

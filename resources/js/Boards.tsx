@@ -41,7 +41,7 @@ export default function Boards({ onOpen }: { onOpen: (id: number) => void }) {
         ))}
         <div className="h-28 space-y-2 rounded-xl border border-dashed border-line p-3">
           <input className={INP} placeholder="Nama board baru" value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
-          <button className="rounded-md bg-brass px-3 py-1 text-sm font-semibold text-ink" onClick={add}>Buat board</button>
+          <button className="rounded-md bg-brass px-3 py-1 text-sm font-semibold text-on-brass" onClick={add}>Buat board</button>
         </div>
       </div>
     </div>

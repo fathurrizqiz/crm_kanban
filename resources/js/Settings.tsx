@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { INP } from './fields'
 
-const btn = 'rounded-md bg-brass px-3 py-1.5 text-sm font-semibold text-ink'
+const btn = 'rounded-md bg-brass px-3 py-1.5 text-sm font-semibold text-on-brass'
 
 function UserRow({ u, me, flash, onDone }: any) {
   const [name, setName] = useState(u.name || '')

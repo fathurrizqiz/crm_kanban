@@ -111,7 +111,7 @@ export default function CardModal({ card, onClose, onSaved, onRefresh }: any) {
           ))}
         </div>
         <div className="border-t border-line">
-            <button className="w-full px-4 py-2 text-left text-xs text-mute hover:text-white" onClick={loadLog}>
+            <button className="w-full px-4 py-2 text-left text-xs text-mute hover:text-foreground" onClick={loadLog}>
               {actLoading ? 'Memuat...' : showLog ? '▲ Sembunyikan log aktivitas' : '▼ Log aktivitas'}
             </button>
             {showLog && (
@@ -128,8 +128,8 @@ export default function CardModal({ card, onClose, onSaved, onRefresh }: any) {
           </div>
           <div className="flex items-center gap-3 border-t border-line p-4">
             <button className="text-sm text-mute hover:text-bad" onClick={del}>Hapus kartu</button>
-          <button className="ml-auto text-sm text-mute hover:text-white" onClick={onClose}>Batal</button>
-          <button className="rounded-md bg-brass px-4 py-1.5 text-sm font-semibold text-ink" onClick={save}>Simpan</button>
+          <button className="ml-auto text-sm text-mute hover:text-foreground" onClick={onClose}>Batal</button>
+          <button className="rounded-md bg-brass px-4 py-1.5 text-sm font-semibold text-on-brass" onClick={save}>Simpan</button>
           </div>
       </div>
       <datalist id="paket">

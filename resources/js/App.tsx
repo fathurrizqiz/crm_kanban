@@ -7,6 +7,8 @@ import Archive from './Archive'
 import Settings from './Settings'
 import { api, subscribe } from './api'
 import { chime, soundOn, unlock } from './sound'
+import ThemeToggle from './ThemeToggle'
+import { getTheme, saveTheme, type Theme } from './theme'
 
 type View = 'dash' | 'kanban' | 'arsip' | 'set'
 
@@ -17,6 +19,13 @@ export default function App() {
   const [tick, setTick] = useState(0)
   const [toasts, setToasts] = useState<any[]>([])
   const [menu, setMenu] = useState(false)
+  const [theme, setTheme] = useState<Theme>(getTheme)
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    saveTheme(nextTheme)
+    setTheme(nextTheme)
+  }
 
   const loadMe = () => api('/me', 'GET', undefined, true).then(setMe)
   const toast = (t: any) => {
@@ -51,7 +60,7 @@ export default function App() {
   }, [authed])
 
   if (me === undefined) return <div className="grid h-full place-items-center bg-ink text-mute">Memuat...</div>
-  if (!me) return <Login onDone={loadMe} />
+  if (!me) return <Login onDone={loadMe} theme={theme} onToggleTheme={toggleTheme} />
 
   const superadmin = me.role === 'superadmin'
   const go = (v: View, b: number | null = null) => {
@@ -66,7 +75,7 @@ export default function App() {
     setView('dash')
     setBoardId(null)
   }
-  const nav = (on: boolean) => 'w-full rounded-md px-3 py-2 text-left ' + (on ? 'border-l-2 border-brass bg-raise' : 'text-mute hover:text-white')
+  const nav = (on: boolean) => 'w-full rounded-md px-3 py-2 text-left ' + (on ? 'border-l-2 border-brass bg-raise' : 'text-mute hover:text-foreground')
 
   return (
     <div className="flex h-full bg-ink font-sans">
@@ -81,11 +90,12 @@ export default function App() {
           <button className={nav(view === 'kanban')} onClick={() => go('kanban')}>Papan kanban</button>
           <button className={nav(view === 'arsip')} onClick={() => go('arsip')}>Arsip</button>
           {superadmin && <button className={nav(view === 'set')} onClick={() => go('set')}>Pengaturan</button>}
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </nav>
         <div className="m-3 flex items-center gap-2 rounded-lg border border-line p-2 text-xs">
           <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brass/20 font-semibold text-brass">{me.email[0].toUpperCase()}</div>
           <span className="min-w-0 flex-1 truncate">{me.name || me.email}<span className="block text-mute">{me.role}</span></span>
-          <button className="text-mute hover:text-white" onClick={logout}>Keluar</button>
+          <button className="text-mute hover:text-foreground" onClick={logout}>Keluar</button>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

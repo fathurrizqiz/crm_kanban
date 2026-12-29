@@ -60,7 +60,7 @@ export default function CardLabelEditor({ cardId, labels, onChange }: { cardId: 
             {l.title && <div className="text-sm font-medium">{l.title}</div>}
             {l.isi && <div className="mt-0.5 whitespace-pre-wrap break-words text-xs text-mute">{l.isi}</div>}
           </div>
-          <button className="text-xs text-mute hover:text-white" onClick={() => start(l)}>Ubah</button>
+          <button className="text-xs text-mute hover:text-foreground" onClick={() => start(l)}>Ubah</button>
           <button className="text-xs text-mute hover:text-bad" onClick={() => del(l.id)}>Hapus</button>
         </div>
       ))}
@@ -78,12 +78,12 @@ export default function CardLabelEditor({ cardId, labels, onChange }: { cardId: 
                 {c}
               </button>
             ))}
-            <button className="ml-auto rounded-md bg-brass px-3 py-1 text-sm font-semibold text-ink" onClick={save}>{editId ? 'Simpan' : 'Tambah'}</button>
-            <button className="text-sm text-mute hover:text-white" onClick={stop}>Batal</button>
+            <button className="ml-auto rounded-md bg-brass px-3 py-1 text-sm font-semibold text-on-brass" onClick={save}>{editId ? 'Simpan' : 'Tambah'}</button>
+            <button className="text-sm text-mute hover:text-foreground" onClick={stop}>Batal</button>
           </div>
         </div>
       ) : (
-        <button className="rounded-md border border-dashed border-line px-2 py-1 text-xs text-mute hover:border-brass hover:text-white" onClick={() => start()}>+ Catatan custom</button>
+        <button className="rounded-md border border-dashed border-line px-2 py-1 text-xs text-mute hover:border-brass hover:text-foreground" onClick={() => start()}>+ Catatan custom</button>
       )}
     </div>
   )

@@ -86,7 +86,7 @@ export default function Dashboard({ tick, onOpen, me }: { tick: number; onOpen: 
         <select className={INP + ' w-auto'} value={bid} onChange={e => setBid(Number(e.target.value))}>
           {boards.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
         </select>
-        <button className="rounded-md bg-brass px-3 py-1.5 text-sm font-semibold text-ink" onClick={() => bid && onOpen(bid)}>Buka papan kanban</button>
+        <button className="rounded-md bg-brass px-3 py-1.5 text-sm font-semibold text-on-brass" onClick={() => bid && onOpen(bid)}>Buka papan kanban</button>
       </div>
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 xl:grid-cols-6">
@@ -193,7 +193,7 @@ export default function Dashboard({ tick, onOpen, me }: { tick: number; onOpen: 
               <option value="all">Semua board</option>
             </select>
           </label>
-          <button className="rounded-md bg-brass px-3 py-1.5 font-semibold text-ink" onClick={exportCsv}>Unduh CSV</button>
+          <button className="rounded-md bg-brass px-3 py-1.5 font-semibold text-on-brass" onClick={exportCsv}>Unduh CSV</button>
         </div>
         <p className="mt-2 text-xs text-mute">Kosongkan bulan untuk mengunduh semua data sebagai backup. File CSV bisa langsung dibuka di Excel.</p>
       </section>

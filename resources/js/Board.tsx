@@ -39,6 +39,7 @@ const dropTargetCardId = (event: DragMoveEvent | DragEndEvent): number | null =>
 }
 const AUTO_REFRESH_STORAGE_KEY = 'board-auto-refresh-seconds'
 const DATE_SORT_STORAGE_PREFIX = 'board-list-date-sort-'
+const DATE_FILTER_STORAGE_PREFIX = 'board-list-date-filter-'
 const AUTO_REFRESH_OPTIONS = [
   { seconds: 0, label: 'Mati' },
   { seconds: 5, label: '5 detik' },
@@ -80,7 +81,7 @@ function CardFace({ card, skip }: any) {
 function ListSlot({ on, w, h, anim }: any) {
   return (
     <div className="shrink-0 overflow-hidden" style={{ width: on ? w + 12 : 0, transition: anim ? 'width 150ms ease' : 'none' }}>
-      <div className="rounded-xl bg-white/[0.06]" style={{ width: w, height: h }} />
+      <div className="rounded-xl bg-raise/60" style={{ width: w, height: h }} />
     </div>
   )
 }
@@ -129,6 +130,12 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     const saved = localStorage.getItem(dateSortStorageKey)
     return saved === 'oldest' || saved === 'newest' ? saved : 'manual'
   })
+  const dateFilterStorageKey = DATE_FILTER_STORAGE_PREFIX + list.id
+  const [dateFilter, setDateFilter] = useState<'all' | 'past' | 'upcoming'>(() => {
+    const saved = localStorage.getItem(dateFilterStorageKey)
+    return saved === 'past' || saved === 'upcoming' ? saved : 'all'
+  })
+  const localFiltering = filtering || dateFilter !== 'all'
   const [mode, setMode] = useState('')
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
@@ -150,7 +157,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     }
   }
   const stop = (e: any) => e.stopPropagation()
-  const btn = 'rounded px-1.5 py-0.5 text-mute hover:bg-raise hover:text-white disabled:opacity-30'
+  const btn = 'rounded px-1.5 py-0.5 text-mute hover:bg-raise hover:text-foreground disabled:opacity-30'
 
   const submit = async () => {
     if (!text.trim()) return
@@ -185,11 +192,18 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     const timestamp = Date.parse(date + 'T00:00:00Z')
     return Number.isNaN(timestamp) ? null : Math.abs(timestamp - todayTimestamp)
   }
-  const sortedCards = dateSort === 'manual' ? cards : [...cards].sort((a: any, b: any) => {
+  const dateFilteredCards = dateFilter === 'all' ? cards : cards.filter((card: any) => {
+    const date = card.data?.tanggal || ''
+    const timestamp = Date.parse(date + 'T00:00:00Z')
+    if (!date || Number.isNaN(timestamp)) return false
+    return dateFilter === 'past' ? timestamp < todayTimestamp : timestamp >= todayTimestamp
+  })
+  const sortedCards = dateSort === 'manual' ? dateFilteredCards : [...dateFilteredCards].sort((a: any, b: any) => {
     const dateA = a.data?.tanggal || ''
     const dateB = b.data?.tanggal || ''
     if (!dateA) return dateB ? 1 : 0
     if (!dateB) return -1
+    if (dateFilter === 'past') return dateSort === 'newest' ? dateA.localeCompare(dateB) : dateB.localeCompare(dateA)
     const distanceA = distanceFromToday(dateA)
     const distanceB = distanceFromToday(dateB)
     if (distanceA === null) return distanceB === null ? 0 : 1
@@ -197,7 +211,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
     return dateSort === 'newest' ? distanceA - distanceB : distanceB - distanceA
   })
   sortedCards.forEach((c: any) => {
-    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={filtering} />)
+    rows.push(<CardItem key={c.id} card={c} skip={skip} drag={drag} onOpen={onOpen} suppressClick={suppressClick} filtering={localFiltering} />)
   })
 
   return (
@@ -228,23 +242,41 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
           ) : (
             <h3 className="min-w-0 flex-1 cursor-text break-words font-serif font-semibold" title="Klik untuk lihat atau ubah nama" onClick={startEdit}>{list.title}</h3>
           )}
-          <span className="text-xs text-mute">{filtering ? cards.length + '/' + list.cards.length : list.cards.length}</span>
+          <span className="text-xs text-mute">{localFiltering ? dateFilteredCards.length + '/' + list.cards.length : list.cards.length}</span>
           <button className={btn + (list.is_done ? ' !text-ok' : '')} title="Tandai list ini sebagai selesai, dihitung di dashboard" onPointerDown={stop} onClick={toggleDone}>✓</button>
           <button className={btn} onPointerDown={stop} onClick={del}>Hapus</button>
         </div>
         <div className="flex items-center justify-between gap-2 px-3 pt-2 text-xs text-mute">
           <span>Urutkan tanggal</span>
-          <button
-            type="button"
-            className={btn + ' border border-line'}
-            aria-pressed={dateSort !== 'manual'}
-            aria-label={'Urutan tanggal: ' + dateSort}
-            title="Klik untuk beralih antara manual, tanggal terlama, dan tanggal terbaru"
-            onPointerDown={stop}
-            onClick={cycleDateSort}
-          >
-            {dateSort === 'manual' ? 'Manual' : dateSort === 'oldest' ? 'Terlama ↑' : 'Terbaru ↓'}
-          </button>
+          <div className="flex items-center gap-1">
+            <select
+              className={INP + ' !w-auto !px-1.5 !py-0.5 text-xs'}
+              aria-label="Filter tanggal"
+              title="Tampilkan semua, tanggal terlewat, atau tanggal yang akan datang"
+              value={dateFilter}
+              onPointerDown={stop}
+              onChange={e => {
+                const next = e.target.value as typeof dateFilter
+                setDateFilter(next)
+                localStorage.setItem(dateFilterStorageKey, next)
+              }}
+            >
+              <option value="all">Semua</option>
+              <option value="past">Terlewat</option>
+              <option value="upcoming">Akan datang</option>
+            </select>
+            <button
+              type="button"
+              className={btn + ' border border-line'}
+              aria-pressed={dateSort !== 'manual'}
+              aria-label={'Urutan tanggal: ' + dateSort}
+              title="Klik untuk beralih antara manual, tanggal terlama, dan tanggal terbaru"
+              onPointerDown={stop}
+              onClick={cycleDateSort}
+            >
+              {dateSort === 'manual' ? 'Manual' : dateSort === 'oldest' ? 'Terlama ↑' : 'Terbaru ↓'}
+            </button>
+          </div>
         </div>
         <div className="px-2">{rows}</div>
         <div className="p-2">
@@ -256,7 +288,7 @@ function ListCol({ list, cards, drag, filtering, skip, i, n, onChange, onOpen, o
                 <input autoFocus className={INP} placeholder="Judul kartu" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} />
               )}
               <div className="flex items-center gap-2">
-                <button className="rounded-md bg-brass px-3 py-1 text-sm font-semibold text-ink" onClick={submit}>{mode === 'paste' ? 'Buat dari teks' : 'Tambah'}</button>
+                <button className="rounded-md bg-brass px-3 py-1 text-sm font-semibold text-on-brass" onClick={submit}>{mode === 'paste' ? 'Buat dari teks' : 'Tambah'}</button>
                 <button className={btn} onClick={() => { setMode(''); setText('') }}>Batal</button>
               </div>
             </div>
@@ -509,13 +541,13 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
             <option value="merah">Data kosong</option>
             <option value="followup">Perlu follow up</option>
           </select>
-          {filtering && <button className="shrink-0 text-sm text-mute hover:text-white" onClick={() => setF({ q: '', date: '', month: '', status: '' })}>Reset</button>}
+          {filtering && <button className="shrink-0 text-sm text-mute hover:text-foreground" onClick={() => setF({ q: '', date: '', month: '', status: '' })}>Reset</button>}
         </div>
       </div>
       {filtering && (() => {
         const vis = board.lists.reduce((n: number, l: any) => n + l.cards.filter((c: any) => show(c, !!board.no_follow || !!l.is_done)).length, 0)
         const tot = board.lists.reduce((n: number, l: any) => n + l.cards.length, 0)
-        return <div className="border-b border-line/50 px-5 py-1 text-xs text-mute">Menampilkan <span className="font-semibold text-white">{vis}</span> dari {tot} kartu</div>
+        return <div className="border-b border-line/50 px-5 py-1 text-xs text-mute">Menampilkan <span className="font-semibold text-foreground">{vis}</span> dari {tot} kartu</div>
       })()}
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => {
         upd(null)
@@ -526,7 +558,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
           <div className="w-72 shrink-0 rounded-xl border border-dashed border-line p-2">
             <div className="flex gap-2">
               <input className={INP} placeholder="Nama list baru" value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addList()} />
-              <button className="rounded-md bg-brass px-3 text-sm font-semibold text-ink" onClick={addList}>+ List</button>
+              <button className="rounded-md bg-brass px-3 text-sm font-semibold text-on-brass" onClick={addList}>+ List</button>
             </div>
           </div>
         </div>
@@ -551,7 +583,7 @@ export default function Board({ id, onBack, tick }: { id: number; onBack: () => 
         </DragOverlay>
       </DndContext>
       <div className="flex items-center justify-between border-t border-line px-5 py-2 text-xs text-mute">
-        <button className="hover:text-white" onClick={onBack}>Ganti board</button>
+        <button className="hover:text-foreground" onClick={onBack}>Ganti board</button>
         <span>{filtering ? 'Filter aktif, geser kartu dimatikan. ' : ''}{board.lists.length} kolom, {total} kartu</span>
       </div>
       {open && <CardModal card={board.lists.flatMap((l: any) => l.cards).find((c: any) => c.id === open.id) || open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load() }} onRefresh={load} />}

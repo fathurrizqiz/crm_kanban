@@ -2,15 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+  --color-ink: 17 20 16;
+  --color-panel: 24 28 23;
+  --color-raise: 32 38 31;
+  --color-line: 46 54 45;
+  --color-mute: 140 151 136;
+  --color-brass: 200 162 75;
+  --color-ok: 63 182 122;
+  --color-warn: 226 169 40;
+  --color-bad: 229 72 77;
+  --color-foreground: 230 233 225;
+  --color-on-brass: 17 20 16;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-ink: 245 246 241;
+  --color-panel: 255 255 255;
+  --color-raise: 237 240 233;
+  --color-line: 215 221 210;
+  --color-mute: 89 101 83;
+  --color-brass: 149 105 0;
+  --color-ok: 23 114 72;
+  --color-warn: 142 91 0;
+  --color-bad: 190 45 52;
+  --color-foreground: 28 33 25;
+  --color-on-brass: 255 255 255;
+}
+
 html, body, #root { height: 100%; }
 
 /* NOTE: baris scrollbar lo tadi typo (kurang selector), udah gue nyatuin ke body */
 body {
-  background: #111410;
-  color: #e6e9e1;
-  color-scheme: dark;
+  background: rgb(var(--color-ink));
+  color: rgb(var(--color-foreground));
   scrollbar-width: thin;
-  scrollbar-color: #2e362d transparent;
+  scrollbar-color: rgb(var(--color-line)) transparent;
 }
 
 /* ===== ANIMASI LOGIN (tambahan, gak ganggu kode lama) ===== */

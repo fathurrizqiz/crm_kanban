@@ -63,9 +63,9 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
 
         {(card.board_title || card.list_title || card.deleted_at) && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line/60 bg-ink/50 px-4 py-2 text-xs text-mute">
-            {card.board_title && <span>Board: <span className="text-white/90">{card.board_title}</span></span>}
-            {card.list_title && <span>List: <span className="text-white/90">{card.list_title}</span></span>}
-            {card.deleted_at && <span>Dihapus: <span className="text-white/90">{fmtDateTime(card.deleted_at)}</span></span>}
+            {card.board_title && <span>Board: <span className="text-foreground/90">{card.board_title}</span></span>}
+            {card.list_title && <span>List: <span className="text-foreground/90">{card.list_title}</span></span>}
+            {card.deleted_at && <span>Dihapus: <span className="text-foreground/90">{fmtDateTime(card.deleted_at)}</span></span>}
           </div>
         )}
 
@@ -97,7 +97,7 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
                   ))}
                 </div>
               )}
-              {d.catatan_khusus && <p className="mt-2 whitespace-pre-wrap text-sm text-white/90">{d.catatan_khusus}</p>}
+              {d.catatan_khusus && <p className="mt-2 whitespace-pre-wrap text-sm text-foreground/90">{d.catatan_khusus}</p>}
             </div>
           )}
 
@@ -122,7 +122,7 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
         </div>
 
         <div className="border-t border-line">
-          <button className="w-full px-4 py-2 text-left text-xs text-mute hover:text-white" onClick={loadLog}>
+          <button className="w-full px-4 py-2 text-left text-xs text-mute hover:text-foreground" onClick={loadLog}>
             {actLoading ? 'Memuat...' : showLog ? '▲ Sembunyikan log aktivitas' : '▼ Log aktivitas'}
           </button>
           {showLog && (
@@ -142,7 +142,7 @@ function ArchivedCardModal({ card, onClose }: { card: any; onClose: () => void }
         </div>
 
         <div className="flex items-center justify-end border-t border-line p-4">
-          <button className="rounded-md bg-brass px-4 py-1.5 text-sm font-semibold text-ink" onClick={onClose}>Tutup</button>
+          <button className="rounded-md bg-brass px-4 py-1.5 text-sm font-semibold text-on-brass" onClick={onClose}>Tutup</button>
         </div>
       </div>
     </div>
@@ -221,7 +221,7 @@ export default function Archive({ tick }: { tick?: number }) {
       <div className="mx-auto max-w-5xl space-y-5 p-6">
         <div className="flex flex-wrap items-center gap-3 border-b border-line pb-4">
           <button
-            className="rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-mute hover:border-brass hover:text-white"
+            className="rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-mute hover:border-brass hover:text-foreground"
             onClick={() => { setSelected(null); setOpenCard(null); loadArchive() }}
           >
             ← Kembali ke Arsip
@@ -314,7 +314,7 @@ export default function Archive({ tick }: { tick?: number }) {
     return hay.includes(q.trim().toLowerCase())
   })
 
-  const tabBtn = (on: boolean) => 'rounded-md px-3 py-1.5 text-xs font-medium ' + (on ? 'bg-brass text-ink' : 'border border-line bg-panel text-mute hover:text-white')
+  const tabBtn = (on: boolean) => 'rounded-md px-3 py-1.5 text-xs font-medium ' + (on ? 'bg-brass text-on-brass' : 'border border-line bg-panel text-mute hover:text-foreground')
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-6">
@@ -369,15 +369,15 @@ export default function Archive({ tick }: { tick?: number }) {
                     <h3 className="truncate font-serif text-lg font-semibold">{item.title}</h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
-                    <span>Board: <span className="text-white/90">{item.board_title || '-'}</span></span>
-                    {!isList && <span>List: <span className="text-white/90">{item.list_title || '-'}</span></span>}
+                    <span>Board: <span className="text-foreground/90">{item.board_title || '-'}</span></span>
+                    {!isList && <span>List: <span className="text-foreground/90">{item.list_title || '-'}</span></span>}
                     {isList && <span>{item.card_count} kartu</span>}
-                    <span>Dihapus: <span className="text-white/90">{fmtDateTime(item.deleted_at)}</span></span>
-                    <span>Hitung mundur: <span className="text-white/90">{cd.label}</span></span>
+                    <span>Dihapus: <span className="text-foreground/90">{fmtDateTime(item.deleted_at)}</span></span>
+                    <span>Hitung mundur: <span className="text-foreground/90">{cd.label}</span></span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="rounded-md border border-line bg-raise px-3 py-1.5 text-xs font-medium text-white">
+                  <span className="rounded-md border border-line bg-raise px-3 py-1.5 text-xs font-medium text-foreground">
                     Lihat detail →
                   </span>
                   <button
